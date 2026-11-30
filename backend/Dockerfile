@@ -24,6 +24,9 @@ RUN ./mvnw clean package -DskipTests -B
 FROM eclipse-temurin:21-jre-alpine
 WORKDIR /app
 
+# Instalar pg_dump para respaldos completos desde el panel de administración
+RUN apk add --no-cache postgresql-client
+
 COPY --from=build /app/target/*.jar app.jar
 
 EXPOSE 8080

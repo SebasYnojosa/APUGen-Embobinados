@@ -15,8 +15,10 @@ import UserManager from './pages/UserManager';
 import ProtectedRoute from './components/ProtectedRoute';
 import AdminRoute from './components/AdminRoute';
 import ChangePasswordModal from './components/ChangePasswordModal';
+import RestoreBackupModal from './components/RestoreBackupModal';
 import ThemeToggle from './components/ThemeToggle';
 import { useAuth } from './context/AuthContext';
+import { backupService, extractBlobErrorMessage } from './services/backupService';
 
 function AuthenticatedLayout() {
     const { user, isAdmin, logout } = useAuth();
@@ -25,7 +27,11 @@ function AuthenticatedLayout() {
     const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
     const [isMobileCatalogOpen, setIsMobileCatalogOpen] = useState(false);
     const [isChangePasswordOpen, setIsChangePasswordOpen] = useState(false);
+    const [isRestoreModalOpen, setIsRestoreModalOpen] = useState(false);
+    const [restoreRevision, setRestoreRevision] = useState(0);
     const [passwordSuccessNotice, setPasswordSuccessNotice] = useState(false);
+    const [downloadingBackup, setDownloadingBackup] = useState(false);
+    const [backupNotice, setBackupNotice] = useState<{ type: 'success' | 'error'; message: string } | null>(null);
 
     const headerRef = useRef<HTMLElement>(null);
     const catalogDropdownRef = useRef<HTMLLIElement>(null);
@@ -65,11 +71,39 @@ function AuthenticatedLayout() {
         return () => window.clearTimeout(timer);
     }, [passwordSuccessNotice]);
 
+    useEffect(() => {
+        if (!backupNotice) return;
+        const timer = window.setTimeout(() => setBackupNotice(null), 5000);
+        return () => window.clearTimeout(timer);
+    }, [backupNotice]);
+
     const closeAllMenus = () => {
         setIsCatalogOpen(false);
         setIsUserMenuOpen(false);
         setIsMobileMenuOpen(false);
         setIsMobileCatalogOpen(false);
+    };
+
+    const handleDownloadBackup = async () => {
+        if (downloadingBackup) return;
+        closeAllMenus();
+        setBackupNotice(null);
+        try {
+            setDownloadingBackup(true);
+            const result = await backupService.downloadDatabaseBackup();
+            setBackupNotice({
+                type: 'success',
+                message: `Respaldo "${result.filename}" descargado correctamente.`,
+            });
+        } catch (err: unknown) {
+            const message = await extractBlobErrorMessage(
+                err,
+                'No se pudo generar el respaldo de la base de datos.'
+            );
+            setBackupNotice({ type: 'error', message });
+        } finally {
+            setDownloadingBackup(false);
+        }
     };
 
     const mustChangePassword = Boolean(user?.mustChangePassword);
@@ -178,6 +212,33 @@ function AuthenticatedLayout() {
                                                 Conectado como <strong>{user?.username}</strong>
                                             </span>
                                         </li>
+                                        {isAdmin && (
+                                            <li>
+                                                <button
+                                                    type="button"
+                                                    disabled={downloadingBackup}
+                                                    onClick={handleDownloadBackup}
+                                                >
+                                                    {downloadingBackup ? 'Generando respaldo...' : 'Descargar respaldo BD'}
+                                                </button>
+                                            </li>
+                                        )}
+                                        {isAdmin && (
+                                            <li>
+                                                <button
+                                                    type="button"
+                                                    className="text-warning"
+                                                    disabled={downloadingBackup}
+                                                    onClick={() => {
+                                                        closeAllMenus();
+                                                        setBackupNotice(null);
+                                                        setIsRestoreModalOpen(true);
+                                                    }}
+                                                >
+                                                    Restaurar respaldo BD
+                                                </button>
+                                            </li>
+                                        )}
                                         <li>
                                             <button
                                                 type="button"
@@ -351,6 +412,30 @@ function AuthenticatedLayout() {
                             </div>
 
                             <div className="flex flex-col gap-0.5 mt-1 text-sm">
+                                {isAdmin && (
+                                    <button
+                                        type="button"
+                                        disabled={downloadingBackup}
+                                        className="flex items-center w-full px-3 py-2 rounded-lg text-left hover:bg-base-200 active:bg-base-300 transition-colors cursor-pointer disabled:opacity-60"
+                                        onClick={handleDownloadBackup}
+                                    >
+                                        {downloadingBackup ? 'Generando respaldo...' : 'Descargar respaldo BD'}
+                                    </button>
+                                )}
+                                {isAdmin && (
+                                    <button
+                                        type="button"
+                                        disabled={downloadingBackup}
+                                        className="flex items-center w-full px-3 py-2 rounded-lg text-left text-warning hover:bg-warning/10 active:bg-warning/20 transition-colors cursor-pointer disabled:opacity-60"
+                                        onClick={() => {
+                                            closeAllMenus();
+                                            setBackupNotice(null);
+                                            setIsRestoreModalOpen(true);
+                                        }}
+                                    >
+                                        Restaurar respaldo BD
+                                    </button>
+                                )}
                                 <button
                                     type="button"
                                     className="flex items-center w-full px-3 py-2 rounded-lg text-left hover:bg-base-200 active:bg-base-300 transition-colors cursor-pointer"
@@ -385,9 +470,21 @@ function AuthenticatedLayout() {
                 </div>
             )}
 
+            {backupNotice && (
+                <div className="max-w-7xl mx-auto px-3 sm:px-4 pt-4 print:hidden">
+                    <div
+                        className={`alert py-2.5 shadow-sm ${
+                            backupNotice.type === 'success' ? 'alert-success' : 'alert-error'
+                        }`}
+                    >
+                        <span>{backupNotice.message}</span>
+                    </div>
+                </div>
+            )}
+
             {/* CONTENIDO DE LA RUTA ACTIVA */}
             <main className="max-w-7xl mx-auto py-4 sm:py-8 px-2 sm:px-4 print:p-0 print:max-w-none">
-                <Outlet />
+                <Outlet key={restoreRevision} />
             </main>
 
             {/* MODAL DE CAMBIO DE CONTRASEÑA (VOLUNTARIO O FORZADO) */}
@@ -397,6 +494,21 @@ function AuthenticatedLayout() {
                 onClose={() => setIsChangePasswordOpen(false)}
                 onSuccess={() => setPasswordSuccessNotice(true)}
             />
+
+            {/* MODAL DE RESTAURACIÓN DE BASE DE DATOS (SOLO ADMIN) */}
+            {isAdmin && (
+                <RestoreBackupModal
+                    isOpen={isRestoreModalOpen}
+                    onClose={() => setIsRestoreModalOpen(false)}
+                    onSuccess={(result) => {
+                        setBackupNotice({
+                            type: 'success',
+                            message: result.message,
+                        });
+                        setRestoreRevision((prev) => prev + 1);
+                    }}
+                />
+            )}
         </div>
     );
 }

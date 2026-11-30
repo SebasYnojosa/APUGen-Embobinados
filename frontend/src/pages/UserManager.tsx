@@ -1,6 +1,8 @@
 import { useEffect, useState } from 'react';
 import { isAxiosError } from 'axios';
 import { userService } from '../services/userService';
+import { backupService, extractBlobErrorMessage } from '../services/backupService';
+import RestoreBackupModal from '../components/RestoreBackupModal';
 import { useAuth } from '../context/AuthContext';
 import type { AuthUser, UserRole } from '../types';
 
@@ -45,6 +47,8 @@ export default function UserManager() {
 
     const [users, setUsers] = useState<AuthUser[]>([]);
     const [loading, setLoading] = useState<boolean>(true);
+    const [downloadingBackup, setDownloadingBackup] = useState<boolean>(false);
+    const [isRestoreModalOpen, setIsRestoreModalOpen] = useState<boolean>(false);
     const [error, setError] = useState<string | null>(null);
     const [successMessage, setSuccessMessage] = useState<string | null>(null);
 
@@ -219,18 +223,69 @@ export default function UserManager() {
         }
     };
 
+    const handleDownloadBackup = async () => {
+        try {
+            setDownloadingBackup(true);
+            setError(null);
+            setSuccessMessage(null);
+            const result = await backupService.downloadDatabaseBackup();
+            setSuccessMessage(`Respaldo "${result.filename}" descargado correctamente.`);
+        } catch (err: unknown) {
+            const msg = await extractBlobErrorMessage(
+                err,
+                'No se pudo generar el respaldo de la base de datos.'
+            );
+            setError(msg);
+        } finally {
+            setDownloadingBackup(false);
+        }
+    };
+
     return (
         <div className="p-4 sm:p-6 bg-base-100 rounded-box shadow max-w-7xl mx-auto border border-base-200">
-            <div className="flex flex-col sm:flex-row sm:justify-between sm:items-center gap-3 mb-5 sm:mb-6">
+            <div className="flex flex-col lg:flex-row lg:justify-between lg:items-center gap-3 mb-5 sm:mb-6">
                 <div className="min-w-0">
                     <h1 className="text-xl sm:text-2xl font-bold">Gestión de Usuarios</h1>
                     <p className="text-sm text-base-content/70">
-                        Administra las cuentas con acceso al sistema APU Gen.
+                        Administra las cuentas con acceso al sistema APU Gen y gestiona respaldos de la base de datos.
                     </p>
                 </div>
-                <button className="btn btn-primary btn-sm self-center sm:self-auto whitespace-nowrap w-48" onClick={openCreateModal}>
-                    + Nuevo Usuario
-                </button>
+                <div className="flex flex-wrap justify-center lg:justify-end items-center gap-2 w-full lg:w-auto shrink-0">
+                    <button
+                        type="button"
+                        className="btn btn-outline btn-secondary btn-sm whitespace-nowrap w-48"
+                        onClick={handleDownloadBackup}
+                        disabled={downloadingBackup}
+                    >
+                        {downloadingBackup ? (
+                            <>
+                                <span className="loading loading-spinner loading-xs" />
+                                Generando respaldo...
+                            </>
+                        ) : (
+                            'Descargar Respaldo BD'
+                        )}
+                    </button>
+                    <button
+                        type="button"
+                        className="btn btn-outline btn-warning btn-sm whitespace-nowrap w-48"
+                        onClick={() => {
+                            setError(null);
+                            setSuccessMessage(null);
+                            setIsRestoreModalOpen(true);
+                        }}
+                        disabled={downloadingBackup}
+                    >
+                        Restaurar Respaldo BD
+                    </button>
+                    <button
+                        type="button"
+                        className="btn btn-primary btn-sm whitespace-nowrap w-48"
+                        onClick={openCreateModal}
+                    >
+                        + Nuevo Usuario
+                    </button>
+                </div>
             </div>
 
             {error && (
@@ -693,6 +748,16 @@ export default function UserManager() {
                     <div className="modal-backdrop" onClick={closeResetModal} />
                 </div>
             )}
+
+            <RestoreBackupModal
+                isOpen={isRestoreModalOpen}
+                onClose={() => setIsRestoreModalOpen(false)}
+                onSuccess={(result) => {
+                    setError(null);
+                    setSuccessMessage(result.message);
+                    void fetchUsers();
+                }}
+            />
         </div>
     );
 }
