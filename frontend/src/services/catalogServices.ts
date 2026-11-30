@@ -6,9 +6,13 @@ import type {
     CatalogCodificationRequest,
     CodificationType,
     Company,
+    CompanyRequest,
     Equipment,
+    EquipmentRequest,
     Labor,
+    LaborRequest,
     Material,
+    MaterialRequest,
     Power,
     PowerRequest,
 } from '../types';
@@ -21,11 +25,11 @@ export const catalogService = {
         const response = await api.get<Company[]>('/catalogos/empresas');
         return response.data;
     },
-    createCompany: async (company: Company): Promise<Company> => {
+    createCompany: async (company: CompanyRequest): Promise<Company> => {
         const response = await api.post<Company>('/catalogos/empresas', company);
         return response.data;
     },
-    updateCompany: async (id: string, company: Partial<Company>): Promise<Company> => {
+    updateCompany: async (id: string, company: CompanyRequest): Promise<Company> => {
         const response = await api.put<Company>(`/catalogos/empresas?id=${encodeURIComponent(id)}`, company);
         return response.data;
     },
@@ -84,11 +88,11 @@ export const catalogService = {
         const response = await api.get<Material[]>('/catalogos/materiales');
         return response.data;
     },
-    createMaterial: async (material: Material): Promise<Material> => {
+    createMaterial: async (material: MaterialRequest): Promise<Material> => {
         const response = await api.post<Material>('/catalogos/materiales', material);
         return response.data;
     },
-    updateMaterial: async (id: string, material: Partial<Material>): Promise<Material> => {
+    updateMaterial: async (id: string, material: MaterialRequest): Promise<Material> => {
         const response = await api.put<Material>(`/catalogos/materiales?id=${encodeURIComponent(id)}`, material);
         return response.data;
     },
@@ -103,11 +107,11 @@ export const catalogService = {
         const response = await api.get<Equipment[]>('/catalogos/equipos');
         return response.data;
     },
-    createEquipment: async (equipment: Equipment): Promise<Equipment> => {
+    createEquipment: async (equipment: EquipmentRequest): Promise<Equipment> => {
         const response = await api.post<Equipment>('/catalogos/equipos', equipment);
         return response.data;
     },
-    updateEquipment: async (id: string, equipment: Partial<Equipment>): Promise<Equipment> => {
+    updateEquipment: async (id: string, equipment: EquipmentRequest): Promise<Equipment> => {
         const response = await api.put<Equipment>(`/catalogos/equipos?id=${encodeURIComponent(id)}`, equipment);
         return response.data;
     },
@@ -122,11 +126,11 @@ export const catalogService = {
         const response = await api.get<Labor[]>('/catalogos/cargos');
         return response.data;
     },
-    createLabor: async (labor: Labor): Promise<Labor> => {
+    createLabor: async (labor: LaborRequest): Promise<Labor> => {
         const response = await api.post<Labor>('/catalogos/cargos', labor);
         return response.data;
     },
-    updateLabor: async (id: string, labor: Partial<Labor>): Promise<Labor> => {
+    updateLabor: async (id: string, labor: LaborRequest): Promise<Labor> => {
         const response = await api.put<Labor>(`/catalogos/cargos?id=${encodeURIComponent(id)}`, labor);
         return response.data;
     },

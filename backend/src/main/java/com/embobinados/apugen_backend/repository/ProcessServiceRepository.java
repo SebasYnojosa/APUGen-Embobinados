@@ -5,8 +5,13 @@ import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.stereotype.Repository;
 
 import java.util.List;
+import java.util.Optional;
 
 @Repository
 public interface ProcessServiceRepository extends JpaRepository<ProcessService, String> {
-    List<ProcessService> findByProcessServiceRequest(String serviceRequest);
+    List<ProcessService> findByProcessId(String processId);
+
+    boolean existsByCodeIgnoreCase(String code);
+
+    Optional<ProcessService> findByCodeIgnoreCase(String code);
 }

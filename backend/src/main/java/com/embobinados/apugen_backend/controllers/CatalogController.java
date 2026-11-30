@@ -74,14 +74,16 @@ public class CatalogController {
 
     @PostMapping("/empresas")
     public ResponseEntity<Company> crearEmpresa(@RequestBody Company empresa) {
-        // Validación crucial por usar IDs manuales
-        if (empresa.getId() == null) {
-            throw new RuntimeException("El ID de la empresa es obligatorio.");
+        String cleanCode = validarCodigoEntidad(empresa != null ? empresa.getCode() : null, "la empresa", 100);
+        if (companyRepository.existsByCodeIgnoreCase(cleanCode)) {
+            throw new RuntimeException("Ya existe una empresa registrada con el código: " + cleanCode);
         }
-        if (companyRepository.existsById(empresa.getId())) {
-            throw new RuntimeException("Ya existe una empresa registrada con el ID: " + empresa.getId());
-        }
-        return ResponseEntity.ok(companyRepository.save(empresa));
+        String cleanName = validarCampoTextoObligatorio(empresa != null ? empresa.getName() : null, "El nombre de la empresa");
+
+        Company nueva = new Company();
+        nueva.setCode(cleanCode);
+        nueva.setName(cleanName);
+        return ResponseEntity.ok(companyRepository.save(nueva));
     }
 
     // @PutMapping("/empresas/{id}")
@@ -93,7 +95,15 @@ public class CatalogController {
         Company empresa = companyRepository.findById(id)
                 .orElseThrow(() -> new RuntimeException("No se encontró la empresa con ID: " + id));
 
-        empresa.setName(detalles.getName());
+        String cleanCode = validarCodigoEntidad(detalles != null ? detalles.getCode() : null, "la empresa", 100);
+        if (!empresa.getCode().equalsIgnoreCase(cleanCode)
+                && companyRepository.existsByCodeIgnoreCase(cleanCode)) {
+            throw new RuntimeException("Ya existe una empresa registrada con el código: " + cleanCode);
+        }
+        String cleanName = validarCampoTextoObligatorio(detalles != null ? detalles.getName() : null, "El nombre de la empresa");
+
+        empresa.setCode(cleanCode);
+        empresa.setName(cleanName);
         empresa.touchUpdatedAt();
 
         return ResponseEntity.ok(companyRepository.save(empresa));
@@ -148,15 +158,18 @@ public class CatalogController {
 
     @PostMapping("/materiales")
     public ResponseEntity<Material> crearMaterial(@RequestBody Material material) {
-        // Validación crucial por usar IDs manuales
-        if (material.getId() == null) {
-            throw new RuntimeException("El ID del material es obligatorio.");
+        String cleanCode = validarCodigoEntidad(material != null ? material.getCode() : null, "el material", 100);
+        if (materialRepository.existsByCodeIgnoreCase(cleanCode)) {
+            throw new RuntimeException("Ya existe un material registrado con el código: " + cleanCode);
         }
-        if (materialRepository.existsById(material.getId())) {
-            throw new RuntimeException("Ya existe un material registrado con el ID: " + material.getId());
-        }
-        material.setParaTipoM(MotorTypeUtil.normalizeParaTipoM(material.getParaTipoM()));
-        return ResponseEntity.ok(materialRepository.save(material));
+
+        Material nuevo = new Material();
+        nuevo.setCode(cleanCode);
+        nuevo.setDescription(validarCampoTextoObligatorio(material.getDescription(), "La descripción del material"));
+        nuevo.setUnit(material.getUnit() != null ? material.getUnit().trim() : null);
+        nuevo.setBaseCost(material.getBaseCost());
+        nuevo.setParaTipoM(MotorTypeUtil.normalizeParaTipoM(material.getParaTipoM()));
+        return ResponseEntity.ok(materialRepository.save(nuevo));
     }
 
     // @PutMapping("/materiales/{id}")
@@ -168,8 +181,15 @@ public class CatalogController {
         Material material = materialRepository.findById(id)
                 .orElseThrow(() -> new RuntimeException("No se encontró el material con ID: " + id));
 
-        material.setDescription(detalles.getDescription());
-        material.setUnit(detalles.getUnit());
+        String cleanCode = validarCodigoEntidad(detalles != null ? detalles.getCode() : null, "el material", 100);
+        if (!material.getCode().equalsIgnoreCase(cleanCode)
+                && materialRepository.existsByCodeIgnoreCase(cleanCode)) {
+            throw new RuntimeException("Ya existe un material registrado con el código: " + cleanCode);
+        }
+
+        material.setCode(cleanCode);
+        material.setDescription(validarCampoTextoObligatorio(detalles.getDescription(), "La descripción del material"));
+        material.setUnit(detalles.getUnit() != null ? detalles.getUnit().trim() : null);
         material.setBaseCost(detalles.getBaseCost());
         material.setParaTipoM(MotorTypeUtil.normalizeParaTipoM(detalles.getParaTipoM()));
         material.touchUpdatedAt();
@@ -226,16 +246,19 @@ public class CatalogController {
 
     @PostMapping("/equipos")
     public ResponseEntity<Equipment> crearEquipo(@RequestBody Equipment equipo) {
-        // Validación crucial por usar IDs manuales
-        if (equipo.getId() == null) {
-            throw new RuntimeException("El ID del equipo es obligatorio.");
-        }
-        if (equipmentRepository.existsById(equipo.getId())) {
-            throw new RuntimeException("Ya existe un equipo registrado con el ID: " + equipo.getId());
+        String cleanCode = validarCodigoEntidad(equipo != null ? equipo.getCode() : null, "el equipo", 100);
+        if (equipmentRepository.existsByCodeIgnoreCase(cleanCode)) {
+            throw new RuntimeException("Ya existe un equipo registrado con el código: " + cleanCode);
         }
         validarFactorDepreciacion(equipo.getDepreciationFactor());
-        equipo.setParaTipoM(MotorTypeUtil.normalizeParaTipoM(equipo.getParaTipoM()));
-        return ResponseEntity.ok(equipmentRepository.save(equipo));
+
+        Equipment nuevo = new Equipment();
+        nuevo.setCode(cleanCode);
+        nuevo.setDescription(validarCampoTextoObligatorio(equipo.getDescription(), "La descripción del equipo"));
+        nuevo.setBaseValue(equipo.getBaseValue());
+        nuevo.setDepreciationFactor(equipo.getDepreciationFactor());
+        nuevo.setParaTipoM(MotorTypeUtil.normalizeParaTipoM(equipo.getParaTipoM()));
+        return ResponseEntity.ok(equipmentRepository.save(nuevo));
     }
 
     // @PutMapping("/equipos/{id}")
@@ -247,9 +270,15 @@ public class CatalogController {
         Equipment equipo = equipmentRepository.findById(id)
                 .orElseThrow(() -> new RuntimeException("No se encontró el equipo con ID: " + id));
 
+        String cleanCode = validarCodigoEntidad(detalles != null ? detalles.getCode() : null, "el equipo", 100);
+        if (!equipo.getCode().equalsIgnoreCase(cleanCode)
+                && equipmentRepository.existsByCodeIgnoreCase(cleanCode)) {
+            throw new RuntimeException("Ya existe un equipo registrado con el código: " + cleanCode);
+        }
         validarFactorDepreciacion(detalles.getDepreciationFactor());
 
-        equipo.setDescription(detalles.getDescription());
+        equipo.setCode(cleanCode);
+        equipo.setDescription(validarCampoTextoObligatorio(detalles.getDescription(), "La descripción del equipo"));
         equipo.setBaseValue(detalles.getBaseValue());
         equipo.setDepreciationFactor(detalles.getDepreciationFactor());
         equipo.setParaTipoM(MotorTypeUtil.normalizeParaTipoM(detalles.getParaTipoM()));
@@ -305,15 +334,17 @@ public class CatalogController {
 
     @PostMapping("/cargos")
     public ResponseEntity<Labor> crearCargo(@RequestBody Labor cargo) {
-        // Validación crucial por usar IDs manuales
-        if (cargo.getId() == null) {
-            throw new RuntimeException("El ID del cargo es obligatorio.");
+        String cleanCode = validarCodigoEntidad(cargo != null ? cargo.getCode() : null, "el cargo", 100);
+        if (laborRepository.existsByCodeIgnoreCase(cleanCode)) {
+            throw new RuntimeException("Ya existe un cargo registrado con el código: " + cleanCode);
         }
-        if (laborRepository.existsById(cargo.getId())) {
-            throw new RuntimeException("Ya existe un cargo registrado con el ID: " + cargo.getId());
-        }
-        cargo.setParaTipoM(MotorTypeUtil.normalizeParaTipoM(cargo.getParaTipoM()));
-        return ResponseEntity.ok(laborRepository.save(cargo));
+
+        Labor nuevo = new Labor();
+        nuevo.setCode(cleanCode);
+        nuevo.setDescription(validarCampoTextoObligatorio(cargo.getDescription(), "La descripción del cargo"));
+        nuevo.setBaseDailyWage(cargo.getBaseDailyWage());
+        nuevo.setParaTipoM(MotorTypeUtil.normalizeParaTipoM(cargo.getParaTipoM()));
+        return ResponseEntity.ok(laborRepository.save(nuevo));
     }
 
     // @PutMapping("/cargos/{id}")
@@ -325,7 +356,14 @@ public class CatalogController {
         Labor cargo = laborRepository.findById(id)
                 .orElseThrow(() -> new RuntimeException("No se encontró el cargo con ID: " + id));
 
-        cargo.setDescription(detalles.getDescription());
+        String cleanCode = validarCodigoEntidad(detalles != null ? detalles.getCode() : null, "el cargo", 100);
+        if (!cargo.getCode().equalsIgnoreCase(cleanCode)
+                && laborRepository.existsByCodeIgnoreCase(cleanCode)) {
+            throw new RuntimeException("Ya existe un cargo registrado con el código: " + cleanCode);
+        }
+
+        cargo.setCode(cleanCode);
+        cargo.setDescription(validarCampoTextoObligatorio(detalles.getDescription(), "La descripción del cargo"));
         cargo.setBaseDailyWage(detalles.getBaseDailyWage());
         cargo.setParaTipoM(MotorTypeUtil.normalizeParaTipoM(detalles.getParaTipoM()));
         cargo.touchUpdatedAt();
@@ -347,6 +385,24 @@ public class CatalogController {
             throw new RuntimeException("No se puede borrar el cargo porque está siendo usado en un APU.");
         }
         return ResponseEntity.noContent().build();
+    }
+
+    private String validarCodigoEntidad(String rawCode, String entidad, int maxLength) {
+        if (rawCode == null || rawCode.isBlank()) {
+            throw new RuntimeException("El código de " + entidad + " es obligatorio.");
+        }
+        String cleaned = rawCode.trim();
+        if (cleaned.length() > maxLength) {
+            throw new RuntimeException("El código de " + entidad + " no puede superar los " + maxLength + " caracteres.");
+        }
+        return cleaned;
+    }
+
+    private String validarCampoTextoObligatorio(String rawValue, String label) {
+        if (rawValue == null || rawValue.isBlank()) {
+            throw new RuntimeException(label + " es obligatorio.");
+        }
+        return rawValue.trim();
     }
 
     // ==========================================

@@ -29,7 +29,6 @@ public class ApuController {
     @PostMapping
     public ResponseEntity<Process> crearProceso(@RequestBody ProcessRequestDTO dto) {
         Process process = mapProcessDto(dto);
-        process.setServiceRequest(dto.getServiceRequest());
         Process savedProcess = apuService.createProcess(process);
         return ResponseEntity.ok(savedProcess);
     }
@@ -39,11 +38,18 @@ public class ApuController {
         return ResponseEntity.ok(apuService.getAllProcesses());
     }
 
-    @GetMapping("/porOrden")
-    public ResponseEntity<ProcessResponseDTO> buscarProcesoPorOrdenServicio(
-            @RequestParam("serviceRequest") String serviceRequest
+    @GetMapping("/porId")
+    public ResponseEntity<ProcessResponseDTO> buscarProcesoPorId(
+            @RequestParam("id") String id
     ) {
-        return ResponseEntity.ok(apuService.getProcessByServiceRequest(serviceRequest));
+        return ResponseEntity.ok(apuService.getProcessById(id));
+    }
+
+    @GetMapping("/porCodigo")
+    public ResponseEntity<ProcessResponseDTO> buscarProcesoPorCodigo(
+            @RequestParam("code") String code
+    ) {
+        return ResponseEntity.ok(apuService.getProcessByCode(code));
     }
 
     @GetMapping("/buscar")
@@ -66,18 +72,18 @@ public class ApuController {
 
     @PutMapping
     public ResponseEntity<Process> actualizarProceso(
-            @RequestParam("serviceRequest") String serviceRequest,
+            @RequestParam("id") String id,
             @RequestBody ProcessRequestDTO dto
     ) {
         Process processData = mapProcessDto(dto);
-        return ResponseEntity.ok(apuService.updateProcess(serviceRequest, processData));
+        return ResponseEntity.ok(apuService.updateProcess(id, processData));
     }
 
     @DeleteMapping
     public ResponseEntity<Void> eliminarProceso(
-            @RequestParam("serviceRequest") String serviceRequest
+            @RequestParam("id") String id
     ) {
-        apuService.deleteProcess(serviceRequest);
+        apuService.deleteProcess(id);
         return ResponseEntity.noContent().build();
     }
 
@@ -87,9 +93,9 @@ public class ApuController {
 
     @GetMapping("/servicios")
     public ResponseEntity<List<ProcessService>> listarServiciosDelProceso(
-            @RequestParam("serviceRequest") String serviceRequest
+            @RequestParam("processId") String processId
     ) {
-        return ResponseEntity.ok(apuService.getServicesByProcess(serviceRequest));
+        return ResponseEntity.ok(apuService.getServicesByProcess(processId));
     }
 
     @GetMapping("/servicios/porId")
@@ -101,7 +107,7 @@ public class ApuController {
 
     @PostMapping("/servicios")
     public ResponseEntity<ProcessService> crearServicio(
-            @RequestParam("serviceRequest") String serviceRequest,
+            @RequestParam("processId") String processId,
             @RequestBody ServiceRequestDTO dto
     ) {
         ProcessService service = mapServiceDto(dto);
@@ -109,7 +115,7 @@ public class ApuController {
         List<ServiceEquipment> equipments = mapEquipments(dto);
         List<ServiceLabor> labors = mapLabors(dto);
 
-        ProcessService saved = apuService.createService(serviceRequest, service, materials, equipments, labors);
+        ProcessService saved = apuService.createService(processId, service, materials, equipments, labors);
         return ResponseEntity.ok(saved);
     }
 
@@ -141,6 +147,7 @@ public class ApuController {
 
     private Process mapProcessDto(ProcessRequestDTO dto) {
         Process process = new Process();
+        process.setCode(dto.getCode());
         process.setMainProcess(dto.getMainProcess());
         process.setPower(dto.getPower());
         process.setTipoM(dto.getTipoM());

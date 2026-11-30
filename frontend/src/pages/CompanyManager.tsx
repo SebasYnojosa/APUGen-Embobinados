@@ -12,15 +12,16 @@ export default function CompanyManager() {
     const [modalError, setModalError] = useState<string | null>(null);
     const [modalSuccess, setModalSuccess] = useState<string | null>(null);
 
-    const [currentCompany, setCurrentCompany] = useState<Company>({ id: '', name: '' });
-    const [isEditing, setIsEditing] = useState<boolean>(false);
+    const [currentCompany, setCurrentCompany] = useState<{ code: string; name: string }>({ code: '', name: '' });
+    const [editingId, setEditingId] = useState<string | null>(null);
+    const isEditing = editingId !== null;
 
     const fetchCompanies = async () => {
         try {
             setLoading(true);
             const data = await catalogService.getCompanies();
             setCompanies(data);
-        } catch (err) {
+        } catch {
             setError('Error al cargar las empresas desde el servidor.');
         } finally {
             setLoading(false);
@@ -35,16 +36,16 @@ export default function CompanyManager() {
     };
 
     const openCreateModal = () => {
-        setIsEditing(false);
+        setEditingId(null);
         setModalError(null); setModalSuccess(null);
-        setCurrentCompany({ id: '', name: '' });
+        setCurrentCompany({ code: '', name: '' });
         (document.getElementById('modal_company') as HTMLDialogElement)?.showModal();
     };
 
     const openEditModal = (company: Company) => {
-        setIsEditing(true);
+        setEditingId(company.id);
         setModalError(null); setModalSuccess(null);
-        setCurrentCompany(company);
+        setCurrentCompany({ code: company.code, name: company.name });
         (document.getElementById('modal_company') as HTMLDialogElement)?.showModal();
     };
 
@@ -57,29 +58,34 @@ export default function CompanyManager() {
         e.preventDefault();
         setModalError(null); setModalSuccess(null);
 
+        const payload = {
+            code: currentCompany.code.trim(),
+            name: currentCompany.name.trim(),
+        };
+
         try {
-            if (isEditing) {
-                await catalogService.updateCompany(currentCompany.id, currentCompany);
+            if (isEditing && editingId) {
+                await catalogService.updateCompany(editingId, payload);
                 setSuccessMessage('Empresa actualizada exitosamente.');
                 fetchCompanies();
                 closeModal();
             } else {
-                await catalogService.createCompany(currentCompany);
+                const created = await catalogService.createCompany(payload);
                 fetchCompanies();
-                setModalSuccess(`¡Empresa ${currentCompany.id} registrada! Puedes registrar otra.`);
-                setCurrentCompany({ id: '', name: '' });
-                document.getElementById('input-comp-id')?.focus();
+                setModalSuccess(`¡Empresa ${created.code} registrada! Puedes registrar otra.`);
+                setCurrentCompany({ code: '', name: '' });
+                document.getElementById('input-comp-code')?.focus();
             }
         } catch (err: any) {
             setModalError(err.response?.data?.message || 'Error al guardar la empresa.');
         }
     };
 
-    const handleDelete = async (id: string) => {
-        if (!confirm(`¿Estás seguro de eliminar la empresa con ID: ${id}?`)) return;
+    const handleDelete = async (company: Company) => {
+        if (!confirm(`¿Estás seguro de eliminar la empresa con código: ${company.code}?`)) return;
         setError(null); setSuccessMessage(null);
         try {
-            await catalogService.deleteCompany(id);
+            await catalogService.deleteCompany(company.id);
             setSuccessMessage('Empresa eliminada correctamente.');
             fetchCompanies();
         } catch (err: any) {
@@ -115,7 +121,7 @@ export default function CompanyManager() {
                         >
                             <div className="flex items-start justify-between gap-2">
                                 <span className="font-mono text-xs font-bold badge badge-ghost h-auto py-1 break-all">
-                                    {comp.id}
+                                    {comp.code}
                                 </span>
                             </div>
                             <p className="font-semibold text-sm sm:text-base break-words">{comp.name}</p>
@@ -126,7 +132,7 @@ export default function CompanyManager() {
                                 </div>
                                 <div className="flex flex-wrap items-center justify-center sm:justify-end gap-1.5">
                                     <button type="button" className="btn btn-xs btn-outline btn-info whitespace-nowrap w-20" onClick={() => openEditModal(comp)}>Editar</button>
-                                    <button type="button" className="btn btn-xs btn-outline btn-error whitespace-nowrap w-20" onClick={() => handleDelete(comp.id)}>Eliminar</button>
+                                    <button type="button" className="btn btn-xs btn-outline btn-error whitespace-nowrap w-20" onClick={() => handleDelete(comp)}>Eliminar</button>
                                 </div>
                             </div>
                         </article>
@@ -139,7 +145,7 @@ export default function CompanyManager() {
                 <table className="table table-zebra table-sm w-full [&_th]:px-2.5 [&_td]:px-2.5">
                     <thead>
                         <tr>
-                            <th className="whitespace-nowrap">ID</th>
+                            <th className="whitespace-nowrap">Código</th>
                             <th>Nombre de la Empresa</th>
                             <th className="whitespace-nowrap">Creado</th>
                             <th className="whitespace-nowrap">Actualizado</th>
@@ -149,14 +155,14 @@ export default function CompanyManager() {
                     <tbody>
                     {loading ? <tr><td colSpan={5} className="text-center py-6">Cargando empresas...</td></tr> : companies.length === 0 ? <tr><td colSpan={5} className="text-center py-6">No hay empresas registradas.</td></tr> : companies.map((comp) => (
                         <tr key={comp.id}>
-                            <td className="font-semibold whitespace-nowrap">{comp.id}</td>
+                            <td className="font-semibold whitespace-nowrap">{comp.code}</td>
                             <td className="break-words">{comp.name}</td>
                             <td className="text-xs text-base-content/70 whitespace-nowrap tabular-nums">{formatDateTime(comp.createdAt)}</td>
                             <td className="text-xs text-base-content/70 whitespace-nowrap tabular-nums">{formatDateTime(comp.updatedAt)}</td>
                             <td className="whitespace-nowrap">
                                 <div className="flex items-center justify-center gap-1.5">
                                     <button type="button" className="btn btn-xs btn-outline btn-info whitespace-nowrap w-20" onClick={() => openEditModal(comp)}>Editar</button>
-                                    <button type="button" className="btn btn-xs btn-outline btn-error whitespace-nowrap w-20" onClick={() => handleDelete(comp.id)}>Eliminar</button>
+                                    <button type="button" className="btn btn-xs btn-outline btn-error whitespace-nowrap w-20" onClick={() => handleDelete(comp)}>Eliminar</button>
                                 </div>
                             </td>
                         </tr>
@@ -173,8 +179,8 @@ export default function CompanyManager() {
 
                     <form onSubmit={handleSubmit} className="flex flex-col gap-4">
                         <div className="form-control">
-                            <label className="label"><span className="label-text">ID de la Empresa*</span></label>
-                            <input id="input-comp-id" type="text" name="id" value={currentCompany.id} onChange={handleInputChange} className="input input-bordered w-full" required disabled={isEditing} />
+                            <label className="label"><span className="label-text">Código de la Empresa*</span></label>
+                            <input id="input-comp-code" type="text" name="code" value={currentCompany.code} onChange={handleInputChange} className="input input-bordered w-full" placeholder="Ej: EMP-001" required />
                         </div>
                         <div className="form-control">
                             <label className="label"><span className="label-text">Nombre de la Empresa*</span></label>

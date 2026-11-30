@@ -7,13 +7,20 @@ import org.springframework.data.repository.query.Param;
 import org.springframework.stereotype.Repository;
 
 import java.util.List;
+import java.util.Optional;
 
 @Repository
 public interface ProcessRepository extends JpaRepository<Process, String> {
 
+    boolean existsByCodeIgnoreCase(String code);
+
+    Optional<Process> findByCodeIgnoreCase(String code);
+
     @Query("""
     SELECT p FROM Process p
-    WHERE (:companyId IS NULL OR normalizar(cast(p.company.id as String)) LIKE normalizar(cast(:companyId as String)))
+    WHERE (:companyId IS NULL
+           OR normalizar(cast(p.company.id as String)) LIKE normalizar(cast(:companyId as String))
+           OR normalizar(p.company.code) LIKE normalizar(cast(:companyId as String)))
       AND (:companyName IS NULL OR normalizar(p.company.name) LIKE normalizar(cast(:companyName as String)))
       AND (:mainProcess IS NULL OR normalizar(p.mainProcess) LIKE normalizar(cast(:mainProcess as String)))
       AND (:description IS NULL OR EXISTS (

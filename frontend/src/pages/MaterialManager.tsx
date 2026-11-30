@@ -12,10 +12,10 @@ import {
     serializeParaTipoM,
 } from '../utils/codificationUtils';
 import { formatDateTime } from '../utils/dateUtils';
-import type { CatalogCodification, Material, MotorType } from '../types';
+import type { CatalogCodification, Material, MaterialRequest, MotorType } from '../types';
 
 interface MaterialFormState {
-    id: string;
+    code: string;
     description: string;
     unit: string;
     baseCost: string;
@@ -23,7 +23,7 @@ interface MaterialFormState {
 }
 
 const INITIAL_FORM: MaterialFormState = {
-    id: '',
+    code: '',
     description: '',
     unit: '',
     baseCost: '',
@@ -42,7 +42,8 @@ export default function MaterialManager() {
     const [modalSuccess, setModalSuccess] = useState<string | null>(null);
 
     const [currentMaterial, setCurrentMaterial] = useState<MaterialFormState>(INITIAL_FORM);
-    const [isEditing, setIsEditing] = useState<boolean>(false);
+    const [editingId, setEditingId] = useState<string | null>(null);
+    const isEditing = editingId !== null;
 
     // Sub-popups de codificaciones
     const [isPickerOpen, setIsPickerOpen] = useState<boolean>(false);
@@ -52,7 +53,7 @@ export default function MaterialManager() {
     }>({ isOpen: false, initialCode: '' });
 
     const lastPromptedCodeRef = useRef<string | null>(null);
-    const idInputRef = useRef<HTMLInputElement>(null);
+    const codeInputRef = useRef<HTMLInputElement>(null);
     const descInputRef = useRef<HTMLInputElement>(null);
 
     const fetchMaterials = async () => {
@@ -86,8 +87,7 @@ export default function MaterialManager() {
         setCurrentMaterial((prev) => ({ ...prev, [name]: value }));
     };
 
-    const handleIdBlur = (e: React.FocusEvent<HTMLInputElement>) => {
-        if (isEditing) return;
+    const handleCodeBlur = (e: React.FocusEvent<HTMLInputElement>) => {
         const related = e.relatedTarget as HTMLElement | null;
         if (related?.closest('[data-skip-codif-blur="true"]')) return;
 
@@ -102,22 +102,22 @@ export default function MaterialManager() {
     };
 
     const openCreateModal = () => {
-        setIsEditing(false);
+        setEditingId(null);
         setModalError(null);
         setModalSuccess(null);
         lastPromptedCodeRef.current = null;
         setCurrentMaterial(INITIAL_FORM);
         setIsModalOpen(true);
-        window.setTimeout(() => idInputRef.current?.focus(), 40);
+        window.setTimeout(() => codeInputRef.current?.focus(), 40);
     };
 
     const openEditModal = (mat: Material) => {
-        setIsEditing(true);
+        setEditingId(mat.id);
         setModalError(null);
         setModalSuccess(null);
-        lastPromptedCodeRef.current = null;
+        lastPromptedCodeRef.current = extractCodificationPrefix(mat.code);
         setCurrentMaterial({
-            id: mat.id,
+            code: mat.code,
             description: mat.description,
             unit: mat.unit,
             baseCost: String(mat.baseCost),
@@ -136,11 +136,11 @@ export default function MaterialManager() {
     const handleSelectCodification = (codif: CatalogCodification) => {
         setCurrentMaterial((prev) => ({
             ...prev,
-            id: applyCodificationToId(prev.id, codif.code),
+            code: applyCodificationToId(prev.code, codif.code),
         }));
         lastPromptedCodeRef.current = codif.code.toUpperCase();
         window.setTimeout(() => {
-            const el = idInputRef.current;
+            const el = codeInputRef.current;
             if (el) {
                 el.focus();
                 el.setSelectionRange(el.value.length, el.value.length);
@@ -152,25 +152,25 @@ export default function MaterialManager() {
         setCodifications((prev) => [...prev, created]);
         lastPromptedCodeRef.current = created.code.toUpperCase();
 
-        const currentTrimmed = currentMaterial.id.trim();
+        const currentTrimmed = currentMaterial.code.trim();
         const existingPrefix = extractCodificationPrefix(currentTrimmed);
 
         if (!currentTrimmed || !existingPrefix || existingPrefix !== created.code.toUpperCase()) {
             setCurrentMaterial((prev) => ({
                 ...prev,
-                id: applyCodificationToId(prev.id, created.code),
+                code: applyCodificationToId(prev.code, created.code),
             }));
             window.setTimeout(() => {
-                const el = idInputRef.current;
+                const el = codeInputRef.current;
                 if (el) {
                     el.focus();
                     el.setSelectionRange(el.value.length, el.value.length);
                 }
             }, 40);
         } else if (currentTrimmed.length === 3) {
-            setCurrentMaterial((prev) => ({ ...prev, id: `${created.code}-` }));
+            setCurrentMaterial((prev) => ({ ...prev, code: `${created.code}-` }));
             window.setTimeout(() => {
-                const el = idInputRef.current;
+                const el = codeInputRef.current;
                 if (el) {
                     el.focus();
                     el.setSelectionRange(el.value.length, el.value.length);
@@ -192,8 +192,8 @@ export default function MaterialManager() {
             return;
         }
 
-        const payload: Material = {
-            id: currentMaterial.id.trim(),
+        const payload: MaterialRequest = {
+            code: currentMaterial.code.trim(),
             description: currentMaterial.description.trim(),
             unit: currentMaterial.unit.trim(),
             baseCost: parsedCost,
@@ -201,30 +201,30 @@ export default function MaterialManager() {
         };
 
         try {
-            if (isEditing) {
-                await catalogService.updateMaterial(payload.id, payload);
+            if (isEditing && editingId) {
+                await catalogService.updateMaterial(editingId, payload);
                 setSuccessMessage('Material actualizado exitosamente.');
                 await fetchMaterials();
                 closeModal();
             } else {
-                await catalogService.createMaterial(payload);
+                const created = await catalogService.createMaterial(payload);
                 await fetchMaterials();
-                setModalSuccess(`¡Material ${payload.id} registrado! Puedes registrar otro.`);
+                setModalSuccess(`¡Material ${created.code} registrado! Puedes registrar otro.`);
                 setCurrentMaterial(INITIAL_FORM);
                 lastPromptedCodeRef.current = null;
-                window.setTimeout(() => idInputRef.current?.focus(), 40);
+                window.setTimeout(() => codeInputRef.current?.focus(), 40);
             }
         } catch (err: any) {
             setModalError(err.response?.data?.message || 'Ocurrió un error al procesar la solicitud.');
         }
     };
 
-    const handleDelete = async (id: string) => {
-        if (!confirm(`¿Estás seguro de que deseas eliminar el material con ID: ${id}?`)) return;
+    const handleDelete = async (mat: Material) => {
+        if (!confirm(`¿Estás seguro de que deseas eliminar el material con código: ${mat.code}?`)) return;
         setError(null);
         setSuccessMessage(null);
         try {
-            await catalogService.deleteMaterial(id);
+            await catalogService.deleteMaterial(mat.id);
             setSuccessMessage('Material eliminado correctamente.');
             await fetchMaterials();
         } catch (err: any) {
@@ -288,7 +288,7 @@ export default function MaterialManager() {
                             <div className="flex items-start justify-between gap-3">
                                 <div className="flex flex-wrap items-center gap-2 min-w-0">
                                     <span className="font-mono text-xs font-bold badge badge-ghost h-auto py-1 break-all">
-                                        {mat.id}
+                                        {mat.code}
                                     </span>
                                     <span className="badge badge-outline badge-sm">{mat.unit}</span>
                                 </div>
@@ -322,7 +322,7 @@ export default function MaterialManager() {
                                     <button
                                         type="button"
                                         className="btn btn-xs btn-outline btn-error whitespace-nowrap w-20"
-                                        onClick={() => handleDelete(mat.id)}
+                                        onClick={() => handleDelete(mat)}
                                     >
                                         Eliminar
                                     </button>
@@ -338,7 +338,7 @@ export default function MaterialManager() {
                 <table className="table table-zebra table-sm w-full [&_th]:px-2.5 [&_td]:px-2.5">
                     <thead>
                         <tr>
-                            <th className="whitespace-nowrap">ID</th>
+                            <th className="whitespace-nowrap">Código</th>
                             <th>Descripción</th>
                             <th className="whitespace-nowrap">Unidad</th>
                             <th className="whitespace-nowrap">Costo Base</th>
@@ -363,7 +363,7 @@ export default function MaterialManager() {
                         ) : (
                             materials.map((mat) => (
                                 <tr key={mat.id}>
-                                    <td className="font-semibold whitespace-nowrap">{mat.id}</td>
+                                    <td className="font-semibold whitespace-nowrap">{mat.code}</td>
                                     <td className="break-words">{mat.description}</td>
                                     <td className="whitespace-nowrap">
                                         <span className="badge badge-ghost">{mat.unit}</span>
@@ -386,7 +386,7 @@ export default function MaterialManager() {
                                             <button
                                                 type="button"
                                                 className="btn btn-xs btn-outline btn-error whitespace-nowrap w-20"
-                                                onClick={() => handleDelete(mat.id)}
+                                                onClick={() => handleDelete(mat)}
                                             >
                                                 Eliminar
                                             </button>
@@ -407,33 +407,31 @@ export default function MaterialManager() {
                             <h3 className="font-bold text-lg">
                                 {isEditing ? 'Editar Material' : 'Registrar Nuevo Material'}
                             </h3>
-                            {!isEditing && (
-                                <div className="flex flex-wrap items-center justify-center sm:justify-end gap-1.5">
-                                    <button
-                                        type="button"
-                                        data-skip-codif-blur="true"
-                                        className="btn btn-xs btn-warning whitespace-nowrap w-32"
-                                        onClick={() => setIsPickerOpen(true)}
-                                    >
-                                        Usar codificación
-                                    </button>
-                                    <button
-                                        type="button"
-                                        data-skip-codif-blur="true"
-                                        className="btn btn-xs btn-outline btn-primary whitespace-nowrap w-32"
-                                        onClick={() =>
-                                            setCreateCodifState({
-                                                isOpen: true,
-                                                initialCode:
-                                                    extractCodificationPrefix(currentMaterial.id) ||
-                                                    currentMaterial.id.trim().slice(0, 3),
-                                            })
-                                        }
-                                    >
-                                        + Codificación
-                                    </button>
-                                </div>
-                            )}
+                            <div className="flex flex-wrap items-center justify-center sm:justify-end gap-1.5">
+                                <button
+                                    type="button"
+                                    data-skip-codif-blur="true"
+                                    className="btn btn-xs btn-warning whitespace-nowrap w-32"
+                                    onClick={() => setIsPickerOpen(true)}
+                                >
+                                    Usar codificación
+                                </button>
+                                <button
+                                    type="button"
+                                    data-skip-codif-blur="true"
+                                    className="btn btn-xs btn-outline btn-primary whitespace-nowrap w-32"
+                                    onClick={() =>
+                                        setCreateCodifState({
+                                            isOpen: true,
+                                            initialCode:
+                                                extractCodificationPrefix(currentMaterial.code) ||
+                                                currentMaterial.code.trim().slice(0, 3),
+                                        })
+                                    }
+                                >
+                                    + Codificación
+                                </button>
+                            </div>
                         </div>
 
                         {modalError && (
@@ -450,20 +448,19 @@ export default function MaterialManager() {
                         <form onSubmit={handleSubmit} className="flex flex-col gap-4">
                             <div className="form-control">
                                 <label className="label">
-                                    <span className="label-text">ID del Material*</span>
+                                    <span className="label-text">Código del Material*</span>
                                 </label>
                                 <input
-                                    ref={idInputRef}
-                                    id="input-mat-id"
+                                    ref={codeInputRef}
+                                    id="input-mat-code"
                                     type="text"
-                                    name="id"
-                                    value={currentMaterial.id}
+                                    name="code"
+                                    value={currentMaterial.code}
                                     onChange={handleInputChange}
-                                    onBlur={handleIdBlur}
+                                    onBlur={handleCodeBlur}
                                     className="input input-bordered w-full"
                                     placeholder="Ej: MAT-001"
                                     required
-                                    disabled={isEditing}
                                 />
                             </div>
                             <div className="form-control">
@@ -548,8 +545,8 @@ export default function MaterialManager() {
                     setCreateCodifState({
                         isOpen: true,
                         initialCode:
-                            extractCodificationPrefix(currentMaterial.id) ||
-                            currentMaterial.id.trim().slice(0, 3),
+                            extractCodificationPrefix(currentMaterial.code) ||
+                            currentMaterial.code.trim().slice(0, 3),
                     })
                 }
             />

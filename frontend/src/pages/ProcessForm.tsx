@@ -24,8 +24,8 @@ export default function ProcessForm() {
     const navigate = useNavigate();
     const [searchParams] = useSearchParams();
 
-    const editServiceRequest = searchParams.get('serviceRequest');
-    const isEditing = Boolean(editServiceRequest);
+    const editProcessId = searchParams.get('id');
+    const isEditing = Boolean(editProcessId);
 
     const [catalogCompanies, setCatalogCompanies] = useState<Company[]>([]);
     const [catalogBrands, setCatalogBrands] = useState<Brand[]>([]);
@@ -47,8 +47,9 @@ export default function ProcessForm() {
     const [activeQuickCreate, setActiveQuickCreate] = useState<'power' | 'brand' | null>(null);
 
     const [header, setHeader] = useState({
-        serviceRequest: '',
+        code: '',
         companyId: '',
+        companyCode: '',
         companyName: '',
         isNewCompany: false,
         mainProcess: '',
@@ -100,16 +101,17 @@ export default function ProcessForm() {
     }, []);
 
     useEffect(() => {
-        if (!editServiceRequest) return;
+        if (!editProcessId) return;
 
         const loadProcessToEdit = async () => {
             try {
-                const data = await apuService.getProcessByServiceRequest(editServiceRequest);
+                const data = await apuService.getProcessById(editProcessId);
                 const p = data.process;
 
                 const loaded = {
-                    serviceRequest: p.serviceRequest,
+                    code: p.code,
                     companyId: p.company?.id || '',
+                    companyCode: p.company?.code || '',
                     companyName: p.company?.name || '',
                     isNewCompany: false,
                     mainProcess: p.mainProcess,
@@ -128,7 +130,7 @@ export default function ProcessForm() {
             }
         };
         loadProcessToEdit();
-    }, [editServiceRequest, navigate]);
+    }, [editProcessId, navigate]);
 
     const normalizedNameQuery = normalizeText(header.companyName);
     const filteredCompanies = normalizedNameQuery
@@ -189,6 +191,7 @@ export default function ProcessForm() {
         setHeader(prev => ({
             ...prev,
             companyId: comp.id,
+            companyCode: comp.code,
             companyName: comp.name,
             isNewCompany: false,
         }));
@@ -197,13 +200,22 @@ export default function ProcessForm() {
         focusElement('input-power');
     };
 
+    const handleCompanyCodeChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+        const value = e.target.value;
+        setHeader(prev => ({
+            ...prev,
+            companyCode: value,
+            companyId: '',
+        }));
+    };
+
     const handleCompanyNameChange = (e: React.ChangeEvent<HTMLInputElement>) => {
         const value = e.target.value;
         setHeader(prev => {
             if (prev.isNewCompany) {
                 return { ...prev, companyName: value };
             }
-            return { ...prev, companyName: value, companyId: '', isNewCompany: false };
+            return { ...prev, companyName: value, companyId: '', companyCode: '', isNewCompany: false };
         });
 
         const hasQuery = value.trim().length > 0;
@@ -245,12 +257,18 @@ export default function ProcessForm() {
         handleEnterFocus(e, 'input-power');
     };
 
-    const handleCompanyAutoFill = (idToSearch: string) => {
-        const trimmed = idToSearch.trim();
+    const handleCompanyAutoFill = (codeToSearch: string) => {
+        const trimmed = codeToSearch.trim();
         if (!trimmed) return;
-        const found = catalogCompanies.find(c => c.id.toLowerCase() === trimmed.toLowerCase());
+        const found = catalogCompanies.find(c => c.code.toLowerCase() === trimmed.toLowerCase());
         if (found) {
-            setHeader(prev => ({ ...prev, companyId: found.id, companyName: found.name, isNewCompany: false }));
+            setHeader(prev => ({
+                ...prev,
+                companyId: found.id,
+                companyCode: found.code,
+                companyName: found.name,
+                isNewCompany: false,
+            }));
             setShowCompanyDropdown(false);
             setHighlightedIndex(-1);
             focusElement('input-power');
@@ -261,6 +279,7 @@ export default function ProcessForm() {
                 );
                 return {
                     ...prev,
+                    companyId: '',
                     companyName: nameBelongsToExisting ? '' : prev.companyName,
                     isNewCompany: true,
                 };
@@ -394,24 +413,39 @@ export default function ProcessForm() {
 
     const handleSubmit = async (e: React.FormEvent) => {
         e.preventDefault();
-        if (!header.companyId.trim()) {
-            alert('Selecciona una empresa del listado o ingresa un ID de empresa para crear una nueva.');
-            focusElement('input-companyId');
+        if (!header.code.trim()) {
+            alert('Ingresa el código de la solicitud.');
+            focusElement('input-code');
+            return;
+        }
+        if (!header.companyCode.trim()) {
+            alert('Selecciona una empresa del listado o ingresa un código de empresa para crear una nueva.');
+            focusElement('input-companyCode');
             return;
         }
         try {
             setIsSaving(true);
 
-            if (header.isNewCompany) {
-                await catalogService.createCompany({
-                    id: header.companyId.trim(),
+            const trimmedCompanyCode = header.companyCode.trim();
+            let resolvedCompanyId = header.companyId.trim();
+            const existingCompany = catalogCompanies.find(
+                (c) => c.code.toLowerCase() === trimmedCompanyCode.toLowerCase()
+            );
+
+            if (existingCompany) {
+                resolvedCompanyId = existingCompany.id;
+            } else if (!resolvedCompanyId || header.isNewCompany) {
+                const createdCompany = await catalogService.createCompany({
+                    code: trimmedCompanyCode,
                     name: header.companyName.trim(),
                 });
+                resolvedCompanyId = createdCompany.id;
+                setCatalogCompanies((prev) => [...prev, createdCompany]);
             }
 
             const processDTO = {
-                serviceRequest: header.serviceRequest.trim(),
-                companyId: header.companyId.trim(),
+                code: header.code.trim(),
+                companyId: resolvedCompanyId,
                 mainProcess: header.mainProcess.trim(),
                 power: header.power.trim(),
                 tipoM: header.tipoM,
@@ -420,14 +454,14 @@ export default function ProcessForm() {
                 location: header.location,
             };
 
-            if (isEditing && editServiceRequest) {
-                await apuService.updateProcess(editServiceRequest, processDTO);
-                alert(`Proceso ${editServiceRequest} actualizado correctamente.`);
-                navigate(`/apus/detalle?serviceRequest=${encodeURIComponent(editServiceRequest)}`);
+            if (isEditing && editProcessId) {
+                const updated = await apuService.updateProcess(editProcessId, processDTO);
+                alert(`Proceso ${updated.code} actualizado correctamente.`);
+                navigate(`/apus/detalle?id=${encodeURIComponent(updated.id)}`);
             } else {
                 const created = await apuService.createProcess(processDTO);
-                alert(`Proceso ${created.serviceRequest} creado. Ahora puedes agregar sus servicios.`);
-                navigate(`/apus/detalle?serviceRequest=${encodeURIComponent(created.serviceRequest)}`);
+                alert(`Proceso ${created.code} creado. Ahora puedes agregar sus servicios.`);
+                navigate(`/apus/detalle?id=${encodeURIComponent(created.id)}`);
             }
         } catch (error: unknown) {
             alert(
@@ -442,8 +476,8 @@ export default function ProcessForm() {
     const handleGoBack = () => {
         if (window.history.state?.idx > 0) {
             navigate(-1);
-        } else if (isEditing && editServiceRequest) {
-            navigate(`/apus/detalle?serviceRequest=${encodeURIComponent(editServiceRequest)}`);
+        } else if (isEditing && editProcessId) {
+            navigate(`/apus/detalle?id=${encodeURIComponent(editProcessId)}`);
         } else {
             navigate('/apus');
         }
@@ -499,19 +533,18 @@ export default function ProcessForm() {
                 {/* CABECERA */}
                 <div className="grid grid-cols-1 sm:grid-cols-3 lg:grid-cols-4 gap-4 mb-6 border-b border-base-300 pb-6">
                     <div className="form-control sm:col-span-1">
-                        <label className="label"><span className="label-text font-bold">Solicitud (ID)*</span></label>
+                        <label className="label"><span className="label-text font-bold">Solicitud (Código)*</span></label>
                         <input
-                            id="input-serviceRequest"
+                            id="input-code"
                             type="text"
-                            name="serviceRequest"
-                            value={header.serviceRequest}
+                            name="code"
+                            value={header.code}
                             onChange={handleInputChange}
                             onKeyDown={(e) => handleEnterFocus(e, 'input-mainProcess')}
-                            className="input input-bordered w-full"
+                            className={`input input-bordered w-full ${getHeaderHighlight('code')}`}
                             placeholder="Ej: SR-2026-001"
                             required
                             autoFocus={!isEditing}
-                            disabled={isEditing}
                         />
                     </div>
                     <div className="form-control sm:col-span-2 lg:col-span-3">
@@ -522,7 +555,7 @@ export default function ProcessForm() {
                             name="mainProcess"
                             value={header.mainProcess}
                             onChange={handleInputChange}
-                            onKeyDown={(e) => handleEnterFocus(e, 'input-companyId')}
+                            onKeyDown={(e) => handleEnterFocus(e, 'input-companyCode')}
                             className={`input input-bordered w-full ${getHeaderHighlight('mainProcess')}`}
                             placeholder="Ej: Rebobinado y Mantenimiento General Motor 50HP"
                             required
@@ -530,13 +563,13 @@ export default function ProcessForm() {
                     </div>
 
                     <div className="form-control sm:col-span-1">
-                        <label className="label"><span className="label-text font-bold">Empresa (ID)*</span></label>
+                        <label className="label"><span className="label-text font-bold">Empresa (Código)*</span></label>
                         <input
-                            id="input-companyId"
+                            id="input-companyCode"
                             type="text"
-                            name="companyId"
-                            value={header.companyId}
-                            onChange={handleInputChange}
+                            name="companyCode"
+                            value={header.companyCode}
+                            onChange={handleCompanyCodeChange}
                             onKeyDown={(e) => {
                                 if (e.key === 'Enter') {
                                     e.preventDefault();
@@ -544,7 +577,7 @@ export default function ProcessForm() {
                                 }
                             }}
                             onBlur={(e) => handleCompanyAutoFill(e.target.value)}
-                            className={`input input-bordered w-full ${getHeaderHighlight('companyId')}`}
+                            className={`input input-bordered w-full ${getHeaderHighlight('companyCode')}`}
                             placeholder="Ej: EMP-001"
                             required
                         />
@@ -562,7 +595,7 @@ export default function ProcessForm() {
                             value={header.companyName}
                             onChange={handleCompanyNameChange}
                             onFocus={() => {
-                                if (header.companyName.trim().length > 0 && !header.companyId) {
+                                if (header.companyName.trim().length > 0 && !header.companyCode) {
                                     setShowCompanyDropdown(true);
                                 }
                             }}
@@ -589,7 +622,7 @@ export default function ProcessForm() {
                                                 }`}
                                             >
                                                 <span className="font-medium truncate">{comp.name}</span>
-                                                <span className="badge badge-ghost badge-sm font-mono shrink-0">{comp.id}</span>
+                                                <span className="badge badge-ghost badge-sm font-mono shrink-0">{comp.code}</span>
                                             </button>
                                         </li>
                                     ))
@@ -597,7 +630,7 @@ export default function ProcessForm() {
                                     <li className="disabled">
                                         <span className="text-xs text-base-content/60 py-2">
                                             No hay empresas que empiecen por &ldquo;{header.companyName.trim()}&rdquo;
-                                            {!header.isNewCompany && ' — ingresa un ID para crearla nueva.'}
+                                            {!header.isNewCompany && ' — ingresa un código para crearla nueva.'}
                                         </span>
                                     </li>
                                 )}

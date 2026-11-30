@@ -30,10 +30,10 @@ export default function ApuList() {
         fetchProcesses();
     }, []);
 
-    const handleDelete = async (serviceRequest: string) => {
-        if (!confirm(`¿Estás seguro de eliminar el proceso ${serviceRequest} y TODOS sus servicios asociados?`)) return;
+    const handleDelete = async (proc: Process) => {
+        if (!confirm(`¿Estás seguro de eliminar el proceso ${proc.code} y TODOS sus servicios asociados?`)) return;
         try {
-            await apuService.deleteProcess(serviceRequest);
+            await apuService.deleteProcess(proc.id);
             fetchProcesses();
         } catch (err: any) {
             alert(err.response?.data?.message || 'Error al eliminar el proceso');
@@ -102,21 +102,21 @@ export default function ApuList() {
 
                         return (
                             <article
-                                key={proc.serviceRequest}
+                                key={proc.id}
                                 className="p-4 rounded-box bg-base-200/40 border border-base-300 space-y-3"
                             >
                                 <div className="flex items-start justify-between gap-3">
                                     <div className="min-w-0">
                                         <div className="flex flex-wrap items-center gap-2">
                                             <span className="font-bold text-base break-all">
-                                                {proc.serviceRequest}
+                                                {proc.code}
                                             </span>
                                             <span className="badge badge-neutral badge-sm">
                                                 {servicesCount} {servicesCount === 1 ? 'servicio' : 'servicios'}
                                             </span>
                                         </div>
                                         <p className="text-sm text-base-content/80 mt-0.5 truncate">
-                                            {proc.company?.name || proc.company?.id}
+                                            {proc.company?.name || proc.company?.code}
                                         </p>
                                     </div>
                                     <div className="text-right shrink-0">
@@ -149,14 +149,14 @@ export default function ApuList() {
                                     </div>
                                     <div className="flex flex-wrap items-center justify-center sm:justify-end gap-1.5">
                                         <Link
-                                            to={`/apus/detalle?serviceRequest=${encodeURIComponent(proc.serviceRequest)}`}
+                                            to={`/apus/detalle?id=${encodeURIComponent(proc.id)}`}
                                             className="btn btn-xs btn-outline btn-info whitespace-nowrap w-20"
                                             title="Ver obra y servicios"
                                         >
                                             Ver Obra
                                         </Link>
                                         <Link
-                                            to={`/apus/editar?serviceRequest=${encodeURIComponent(proc.serviceRequest)}`}
+                                            to={`/apus/editar?id=${encodeURIComponent(proc.id)}`}
                                             className="btn btn-xs btn-outline btn-warning whitespace-nowrap w-20"
                                         >
                                             Editar
@@ -164,7 +164,7 @@ export default function ApuList() {
                                         <button
                                             type="button"
                                             className="btn btn-xs btn-outline btn-error whitespace-nowrap w-20"
-                                            onClick={() => handleDelete(proc.serviceRequest)}
+                                            onClick={() => handleDelete(proc)}
                                         >
                                             Eliminar
                                         </button>
@@ -203,9 +203,9 @@ export default function ApuList() {
                             const specSummary = buildSpecSummary(proc);
 
                             return (
-                                <tr key={proc.serviceRequest}>
-                                    <td className="font-semibold whitespace-nowrap">{proc.serviceRequest}</td>
-                                    <td className="max-w-36 break-words">{proc.company?.name || proc.company?.id}</td>
+                                <tr key={proc.id}>
+                                    <td className="font-semibold whitespace-nowrap">{proc.code}</td>
+                                    <td className="max-w-36 break-words">{proc.company?.name || proc.company?.code}</td>
                                     <td className="max-w-52 break-words">{proc.mainProcess}</td>
                                     <td className="text-xs xl:text-sm text-base-content/70 max-w-48 break-words">{specSummary}</td>
                                     <td className="text-center">
@@ -221,14 +221,14 @@ export default function ApuList() {
                                     <td className="whitespace-nowrap">
                                         <div className="flex items-center justify-center gap-1">
                                             <Link
-                                                to={`/apus/detalle?serviceRequest=${encodeURIComponent(proc.serviceRequest)}`}
+                                                to={`/apus/detalle?id=${encodeURIComponent(proc.id)}`}
                                                 className="btn btn-xs btn-outline btn-info whitespace-nowrap w-[4.5rem] px-1.5"
                                                 title="Ver obra y servicios"
                                             >
                                                 Ver Obra
                                             </Link>
                                             <Link
-                                                to={`/apus/editar?serviceRequest=${encodeURIComponent(proc.serviceRequest)}`}
+                                                to={`/apus/editar?id=${encodeURIComponent(proc.id)}`}
                                                 className="btn btn-xs btn-outline btn-warning whitespace-nowrap w-[4.5rem] px-1.5"
                                             >
                                                 Editar
@@ -236,7 +236,7 @@ export default function ApuList() {
                                             <button
                                                 type="button"
                                                 className="btn btn-xs btn-outline btn-error whitespace-nowrap w-[4.5rem] px-1.5"
-                                                onClick={() => handleDelete(proc.serviceRequest)}
+                                                onClick={() => handleDelete(proc)}
                                             >
                                                 Eliminar
                                             </button>

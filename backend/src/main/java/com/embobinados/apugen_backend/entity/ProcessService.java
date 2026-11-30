@@ -20,11 +20,14 @@ import java.util.List;
 @AllArgsConstructor
 public class ProcessService extends AuditableEntity {
     @Id
-    @Column(length = 40)
-    private String id; // Ej: SR-2026-001-0, SR-2026-001-1
+    @GeneratedValue(strategy = GenerationType.UUID)
+    private String id;
+
+    @Column(name = "code", nullable = false, unique = true, length = 40)
+    private String code; // Generado a partir del código del proceso. Ej: SR-2026-001-0
 
     @ManyToOne
-    @JoinColumn(name = "process_service_request", nullable = false)
+    @JoinColumn(name = "process_id", nullable = false)
     @JsonIgnore
     @ToString.Exclude
     @EqualsAndHashCode.Exclude

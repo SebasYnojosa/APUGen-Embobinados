@@ -16,7 +16,11 @@ import java.math.BigDecimal;
 @AllArgsConstructor
 public class Labor extends AuditableEntity {
     @Id
-    private String id; // ID Manual
+    @GeneratedValue(strategy = GenerationType.UUID)
+    private String id;
+
+    @Column(name = "code", nullable = false, unique = true, length = 100)
+    private String code;
 
     @Column(nullable = false, length = 255)
     private String description; // Ej: "Técnico Embobinador Principal"

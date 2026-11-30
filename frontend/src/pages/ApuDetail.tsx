@@ -73,10 +73,10 @@ export default function ApuDetail() {
             <div className="flex flex-col lg:flex-row lg:justify-between lg:items-center gap-4 bg-base-100 p-4 sm:p-6 rounded-box shadow border border-base-200 print:shadow-none print:border-none">
                 <div className="min-w-0">
                     <div className="badge badge-primary mb-2 font-bold print:hidden">APU Servicio</div>
-                    <h1 className="text-2xl sm:text-3xl font-bold break-words">{service.id}</h1>
+                    <h1 className="text-2xl sm:text-3xl font-bold break-words">{service.code}</h1>
                     <p className="text-base sm:text-lg font-semibold mt-1 break-words">{service.description}</p>
                     <p className="text-base-content/70 text-sm break-words">
-                        Obra: <span className="font-semibold text-base-content">{process.serviceRequest}</span> — {process.mainProcess} (<span className="font-semibold text-base-content">{process.company?.name}</span>)
+                        Obra: <span className="font-semibold text-base-content">{process.code}</span> — {process.mainProcess} (<span className="font-semibold text-base-content">{process.company?.name}</span>)
                     </p>
                     <p className="text-xs text-base-content/60 mt-1 flex flex-wrap gap-x-4 gap-y-1">
                         <span><strong>Creado:</strong> {formatDateTime(service.createdAt)}</span>
@@ -87,7 +87,7 @@ export default function ApuDetail() {
                     <button
                         type="button"
                         className="btn btn-outline btn-sm whitespace-nowrap w-48"
-                        onClick={() => navigate(`/apus/detalle?serviceRequest=${encodeURIComponent(process.serviceRequest)}`)}
+                        onClick={() => navigate(`/apus/detalle?id=${encodeURIComponent(process.id)}`)}
                     >
                         Volver a la Obra
                     </button>
@@ -111,7 +111,7 @@ export default function ApuDetail() {
                     <ul className="space-y-2 text-sm">
                         <li className="flex flex-wrap justify-between sm:justify-start gap-x-3 gap-y-0.5">
                             <span className="font-semibold text-base-content/70 sm:w-32 shrink-0">Obra:</span>
-                            <span className="break-words">{process.serviceRequest}</span>
+                            <span className="break-words">{process.code}</span>
                         </li>
                         <li className="flex flex-wrap justify-between sm:justify-start gap-x-3 gap-y-0.5">
                             <span className="font-semibold text-base-content/70 sm:w-32 shrink-0">Potencia:</span>
@@ -182,7 +182,7 @@ export default function ApuDetail() {
                             materials.map((m) => (
                                 <div key={m.id} className="p-3 rounded-lg bg-base-200/40 border border-base-300 text-sm space-y-1.5">
                                     <div className="flex items-start justify-between gap-2">
-                                        <span className="font-mono text-xs font-semibold text-base-content/70">{m.material.id}</span>
+                                        <span className="font-mono text-xs font-semibold text-base-content/70">{m.material.code}</span>
                                         <span className="font-bold font-mono whitespace-nowrap">{formatCurrency(m.amount)}</span>
                                     </div>
                                     <p className="font-medium leading-snug break-words">{m.descriptionSnapshot}</p>
@@ -211,7 +211,7 @@ export default function ApuDetail() {
                         <table className="table table-sm table-zebra w-full">
                             <thead>
                             <tr className="bg-base-200">
-                                <th className="whitespace-nowrap">ID</th>
+                                <th className="whitespace-nowrap">Código</th>
                                 <th>Descripción</th>
                                 <th className="whitespace-nowrap">Unidad</th>
                                 <th className="whitespace-nowrap">Costo Aplicado</th>
@@ -223,7 +223,7 @@ export default function ApuDetail() {
                             {materials.length === 0 ? <tr><td colSpan={6} className="text-center text-base-content/50">Sin materiales</td></tr> :
                                 materials.map((m) => (
                                     <tr key={m.id}>
-                                        <td className="font-mono text-xs whitespace-nowrap">{m.material.id}</td>
+                                        <td className="font-mono text-xs whitespace-nowrap">{m.material.code}</td>
                                         <td>{m.descriptionSnapshot}</td>
                                         <td className="whitespace-nowrap">{m.unitSnapshot}</td>
                                         <td className="whitespace-nowrap">{formatCurrency(m.costApplied)}</td>
@@ -263,7 +263,7 @@ export default function ApuDetail() {
                             equipments.map((e) => (
                                 <div key={e.id} className="p-3 rounded-lg bg-base-200/40 border border-base-300 text-sm space-y-1.5">
                                     <div className="flex items-start justify-between gap-2">
-                                        <span className="font-mono text-xs font-semibold text-base-content/70">{e.equipment.id}</span>
+                                        <span className="font-mono text-xs font-semibold text-base-content/70">{e.equipment.code}</span>
                                         <span className="font-bold font-mono whitespace-nowrap">{formatCurrency(e.dailyUseCost)}</span>
                                     </div>
                                     <p className="font-medium leading-snug break-words">{e.descriptionSnapshot}</p>
@@ -292,7 +292,7 @@ export default function ApuDetail() {
                         <table className="table table-sm table-zebra w-full">
                             <thead>
                             <tr className="bg-base-200">
-                                <th className="whitespace-nowrap">ID</th>
+                                <th className="whitespace-nowrap">Código</th>
                                 <th>Descripción</th>
                                 <th className="whitespace-nowrap">Valor Base</th>
                                 <th className="whitespace-nowrap">Depreciación</th>
@@ -304,7 +304,7 @@ export default function ApuDetail() {
                             {equipments.length === 0 ? <tr><td colSpan={6} className="text-center text-base-content/50">Sin equipos</td></tr> :
                                 equipments.map((e) => (
                                     <tr key={e.id}>
-                                        <td className="font-mono text-xs whitespace-nowrap">{e.equipment.id}</td>
+                                        <td className="font-mono text-xs whitespace-nowrap">{e.equipment.code}</td>
                                         <td>{e.descriptionSnapshot}</td>
                                         <td className="whitespace-nowrap">{formatCurrency(e.valueApplied)}</td>
                                         <td className="font-mono whitespace-nowrap">{e.depreciationFactorApplied}</td>
@@ -344,7 +344,7 @@ export default function ApuDetail() {
                             labors.map((l) => (
                                 <div key={l.id} className="p-3 rounded-lg bg-base-200/40 border border-base-300 text-sm space-y-1.5">
                                     <div className="flex items-start justify-between gap-2">
-                                        <span className="font-mono text-xs font-semibold text-base-content/70">{l.labor.id}</span>
+                                        <span className="font-mono text-xs font-semibold text-base-content/70">{l.labor.code}</span>
                                         <span className="font-bold font-mono whitespace-nowrap">{formatCurrency(l.dailyCost)}</span>
                                     </div>
                                     <p className="font-medium leading-snug break-words">{l.descriptionSnapshot}</p>
@@ -380,7 +380,7 @@ export default function ApuDetail() {
                         <table className="table table-sm table-zebra w-full">
                             <thead>
                             <tr className="bg-base-200">
-                                <th className="whitespace-nowrap">ID</th>
+                                <th className="whitespace-nowrap">Código</th>
                                 <th>Cargo</th>
                                 <th className="whitespace-nowrap">Salario Aplicado</th>
                                 <th className="whitespace-nowrap">Dotación</th>
@@ -391,7 +391,7 @@ export default function ApuDetail() {
                             {labors.length === 0 ? <tr><td colSpan={5} className="text-center text-base-content/50">Sin mano de obra</td></tr> :
                                 labors.map((l) => (
                                     <tr key={l.id}>
-                                        <td className="font-mono text-xs whitespace-nowrap">{l.labor.id}</td>
+                                        <td className="font-mono text-xs whitespace-nowrap">{l.labor.code}</td>
                                         <td>{l.descriptionSnapshot}</td>
                                         <td className="whitespace-nowrap">{formatCurrency(l.dailyWageApplied)}</td>
                                         <td className="whitespace-nowrap">{l.dotation}</td>

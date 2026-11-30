@@ -7,7 +7,7 @@ import type { ProcessResponseDTO } from '../types';
 
 export default function ProcessDetail() {
     const [searchParams] = useSearchParams();
-    const serviceRequest = searchParams.get('serviceRequest');
+    const processId = searchParams.get('id');
     const navigate = useNavigate();
 
     const [data, setData] = useState<ProcessResponseDTO | null>(null);
@@ -15,10 +15,10 @@ export default function ProcessDetail() {
     const [error, setError] = useState<string | null>(null);
 
     const fetchProcess = async () => {
-        if (!serviceRequest) return;
+        if (!processId) return;
         try {
             setLoading(true);
-            const response = await apuService.getProcessByServiceRequest(serviceRequest);
+            const response = await apuService.getProcessById(processId);
             setData(response);
             setError(null);
         } catch (err: any) {
@@ -30,10 +30,10 @@ export default function ProcessDetail() {
 
     useEffect(() => {
         fetchProcess();
-    }, [serviceRequest]);
+    }, [processId]);
 
-    const handleDeleteService = async (serviceId: string) => {
-        if (!confirm(`¿Estás seguro de eliminar el servicio ${serviceId}?`)) return;
+    const handleDeleteService = async (serviceId: string, serviceCode: string) => {
+        if (!confirm(`¿Estás seguro de eliminar el servicio ${serviceCode}?`)) return;
         try {
             await apuService.deleteService(serviceId);
             fetchProcess();
@@ -70,7 +70,7 @@ export default function ProcessDetail() {
             <div className="flex flex-col lg:flex-row lg:justify-between lg:items-center gap-4 bg-base-100 p-4 sm:p-6 rounded-box shadow border border-base-200 print:shadow-none print:border-none">
                 <div className="min-w-0">
                     <div className="badge badge-primary mb-2 font-bold print:hidden">Obra / Proceso</div>
-                    <h1 className="text-2xl sm:text-3xl font-bold break-words">{process.serviceRequest}</h1>
+                    <h1 className="text-2xl sm:text-3xl font-bold break-words">{process.code}</h1>
                     <p className="text-base-content/70 text-base sm:text-lg break-words">
                         {process.mainProcess} - <span className="font-semibold text-base-content">{process.company?.name}</span>
                     </p>
@@ -84,7 +84,7 @@ export default function ProcessDetail() {
                     <button
                         type="button"
                         className="btn btn-warning btn-outline btn-sm whitespace-nowrap w-48"
-                        onClick={() => navigate(`/apus/editar?serviceRequest=${encodeURIComponent(process.serviceRequest)}`)}
+                        onClick={() => navigate(`/apus/editar?id=${encodeURIComponent(process.id)}`)}
                     >
                         Editar Obra
                     </button>
@@ -92,7 +92,7 @@ export default function ProcessDetail() {
                         🖨️ Imprimir Obra / PDF
                     </button>
                     <Link
-                        to={`/apus/servicio/nuevo?serviceRequest=${encodeURIComponent(process.serviceRequest)}`}
+                        to={`/apus/servicio/nuevo?processId=${encodeURIComponent(process.id)}`}
                         className="btn btn-primary btn-sm whitespace-nowrap w-48"
                     >
                         + Agregar Servicio
@@ -134,7 +134,7 @@ export default function ProcessDetail() {
                         Servicios de la Obra ({servicesCount})
                     </h3>
                     <Link
-                        to={`/apus/servicio/nuevo?serviceRequest=${encodeURIComponent(process.serviceRequest)}`}
+                        to={`/apus/servicio/nuevo?processId=${encodeURIComponent(process.id)}`}
                         className="btn btn-primary btn-sm whitespace-nowrap w-48 print:hidden"
                     >
                         + Nuevo Servicio
@@ -155,7 +155,7 @@ export default function ProcessDetail() {
                             >
                                 <div className="flex items-start justify-between gap-3">
                                     <span className="font-mono text-xs font-bold badge badge-ghost h-auto py-1 break-all">
-                                        {srv.id}
+                                        {srv.code}
                                     </span>
                                     <div className="text-right shrink-0">
                                         <span className="block font-bold text-primary font-mono text-base whitespace-nowrap">
@@ -192,7 +192,7 @@ export default function ProcessDetail() {
                                         <button
                                             type="button"
                                             className="btn btn-xs btn-outline btn-error whitespace-nowrap w-20"
-                                            onClick={() => handleDeleteService(srv.id)}
+                                            onClick={() => handleDeleteService(srv.id, srv.code)}
                                         >
                                             Eliminar
                                         </button>
@@ -208,7 +208,7 @@ export default function ProcessDetail() {
                     <table className="table table-zebra table-sm w-full [&_th]:px-2.5 [&_td]:px-2.5">
                         <thead>
                         <tr className="bg-base-200">
-                            <th className="whitespace-nowrap">ID Servicio</th>
+                            <th className="whitespace-nowrap">Código Servicio</th>
                             <th>Descripción del Servicio</th>
                             <th className="text-right whitespace-nowrap">Precio Calc.</th>
                             <th className="text-right whitespace-nowrap">Precio Propuesto</th>
@@ -226,7 +226,7 @@ export default function ProcessDetail() {
                         ) : (
                             services.map((srv) => (
                                 <tr key={srv.id}>
-                                    <td className="font-mono text-xs font-bold whitespace-nowrap">{srv.id}</td>
+                                    <td className="font-mono text-xs font-bold whitespace-nowrap">{srv.code}</td>
                                     <td className="font-medium break-words">{srv.description}</td>
                                     <td className="text-right font-mono whitespace-nowrap">{formatCurrency(srv.calculatedUnitPrice)}</td>
                                     <td className="text-right font-bold text-primary font-mono whitespace-nowrap">
@@ -253,7 +253,7 @@ export default function ProcessDetail() {
                                             <button
                                                 type="button"
                                                 className="btn btn-xs btn-outline btn-error whitespace-nowrap w-[4.5rem] px-1.5"
-                                                onClick={() => handleDeleteService(srv.id)}
+                                                onClick={() => handleDeleteService(srv.id, srv.code)}
                                             >
                                                 Eliminar
                                             </button>

@@ -12,17 +12,17 @@ import {
     serializeParaTipoM,
 } from '../utils/codificationUtils';
 import { formatDateTime } from '../utils/dateUtils';
-import type { CatalogCodification, Labor, MotorType } from '../types';
+import type { CatalogCodification, Labor, LaborRequest, MotorType } from '../types';
 
 interface LaborFormState {
-    id: string;
+    code: string;
     description: string;
     baseDailyWage: string;
     paraTipoM: MotorType[];
 }
 
 const INITIAL_FORM: LaborFormState = {
-    id: '',
+    code: '',
     description: '',
     baseDailyWage: '',
     paraTipoM: [],
@@ -40,7 +40,8 @@ export default function LaborManager() {
     const [modalSuccess, setModalSuccess] = useState<string | null>(null);
 
     const [currentLabor, setCurrentLabor] = useState<LaborFormState>(INITIAL_FORM);
-    const [isEditing, setIsEditing] = useState<boolean>(false);
+    const [editingId, setEditingId] = useState<string | null>(null);
+    const isEditing = editingId !== null;
 
     // Sub-popups de codificaciones
     const [isPickerOpen, setIsPickerOpen] = useState<boolean>(false);
@@ -50,7 +51,7 @@ export default function LaborManager() {
     }>({ isOpen: false, initialCode: '' });
 
     const lastPromptedCodeRef = useRef<string | null>(null);
-    const idInputRef = useRef<HTMLInputElement>(null);
+    const codeInputRef = useRef<HTMLInputElement>(null);
     const descInputRef = useRef<HTMLInputElement>(null);
 
     const fetchLabor = async () => {
@@ -84,8 +85,7 @@ export default function LaborManager() {
         setCurrentLabor((prev) => ({ ...prev, [name]: value }));
     };
 
-    const handleIdBlur = (e: React.FocusEvent<HTMLInputElement>) => {
-        if (isEditing) return;
+    const handleCodeBlur = (e: React.FocusEvent<HTMLInputElement>) => {
         const related = e.relatedTarget as HTMLElement | null;
         if (related?.closest('[data-skip-codif-blur="true"]')) return;
 
@@ -100,22 +100,22 @@ export default function LaborManager() {
     };
 
     const openCreateModal = () => {
-        setIsEditing(false);
+        setEditingId(null);
         setModalError(null);
         setModalSuccess(null);
         lastPromptedCodeRef.current = null;
         setCurrentLabor(INITIAL_FORM);
         setIsModalOpen(true);
-        window.setTimeout(() => idInputRef.current?.focus(), 40);
+        window.setTimeout(() => codeInputRef.current?.focus(), 40);
     };
 
     const openEditModal = (lab: Labor) => {
-        setIsEditing(true);
+        setEditingId(lab.id);
         setModalError(null);
         setModalSuccess(null);
-        lastPromptedCodeRef.current = null;
+        lastPromptedCodeRef.current = extractCodificationPrefix(lab.code);
         setCurrentLabor({
-            id: lab.id,
+            code: lab.code,
             description: lab.description,
             baseDailyWage: String(lab.baseDailyWage),
             paraTipoM: parseParaTipoM(lab.paraTipoM),
@@ -133,11 +133,11 @@ export default function LaborManager() {
     const handleSelectCodification = (codif: CatalogCodification) => {
         setCurrentLabor((prev) => ({
             ...prev,
-            id: applyCodificationToId(prev.id, codif.code),
+            code: applyCodificationToId(prev.code, codif.code),
         }));
         lastPromptedCodeRef.current = codif.code.toUpperCase();
         window.setTimeout(() => {
-            const el = idInputRef.current;
+            const el = codeInputRef.current;
             if (el) {
                 el.focus();
                 el.setSelectionRange(el.value.length, el.value.length);
@@ -149,25 +149,25 @@ export default function LaborManager() {
         setCodifications((prev) => [...prev, created]);
         lastPromptedCodeRef.current = created.code.toUpperCase();
 
-        const currentTrimmed = currentLabor.id.trim();
+        const currentTrimmed = currentLabor.code.trim();
         const existingPrefix = extractCodificationPrefix(currentTrimmed);
 
         if (!currentTrimmed || !existingPrefix || existingPrefix !== created.code.toUpperCase()) {
             setCurrentLabor((prev) => ({
                 ...prev,
-                id: applyCodificationToId(prev.id, created.code),
+                code: applyCodificationToId(prev.code, created.code),
             }));
             window.setTimeout(() => {
-                const el = idInputRef.current;
+                const el = codeInputRef.current;
                 if (el) {
                     el.focus();
                     el.setSelectionRange(el.value.length, el.value.length);
                 }
             }, 40);
         } else if (currentTrimmed.length === 3) {
-            setCurrentLabor((prev) => ({ ...prev, id: `${created.code}-` }));
+            setCurrentLabor((prev) => ({ ...prev, code: `${created.code}-` }));
             window.setTimeout(() => {
-                const el = idInputRef.current;
+                const el = codeInputRef.current;
                 if (el) {
                     el.focus();
                     el.setSelectionRange(el.value.length, el.value.length);
@@ -189,38 +189,38 @@ export default function LaborManager() {
             return;
         }
 
-        const payload: Labor = {
-            id: currentLabor.id.trim(),
+        const payload: LaborRequest = {
+            code: currentLabor.code.trim(),
             description: currentLabor.description.trim(),
             baseDailyWage: parsedWage,
             paraTipoM: serializeParaTipoM(currentLabor.paraTipoM),
         };
 
         try {
-            if (isEditing) {
-                await catalogService.updateLabor(payload.id, payload);
+            if (isEditing && editingId) {
+                await catalogService.updateLabor(editingId, payload);
                 setSuccessMessage('Cargo actualizado exitosamente.');
                 await fetchLabor();
                 closeModal();
             } else {
-                await catalogService.createLabor(payload);
+                const created = await catalogService.createLabor(payload);
                 await fetchLabor();
-                setModalSuccess(`¡Cargo ${payload.id} registrado! Puedes registrar otro.`);
+                setModalSuccess(`¡Cargo ${created.code} registrado! Puedes registrar otro.`);
                 setCurrentLabor(INITIAL_FORM);
                 lastPromptedCodeRef.current = null;
-                window.setTimeout(() => idInputRef.current?.focus(), 40);
+                window.setTimeout(() => codeInputRef.current?.focus(), 40);
             }
         } catch (err: any) {
             setModalError(err.response?.data?.message || 'Error al guardar el cargo.');
         }
     };
 
-    const handleDelete = async (id: string) => {
-        if (!confirm(`¿Estás seguro de eliminar el cargo con ID: ${id}?`)) return;
+    const handleDelete = async (lab: Labor) => {
+        if (!confirm(`¿Estás seguro de eliminar el cargo con código: ${lab.code}?`)) return;
         setError(null);
         setSuccessMessage(null);
         try {
-            await catalogService.deleteLabor(id);
+            await catalogService.deleteLabor(lab.id);
             setSuccessMessage('Cargo eliminado correctamente.');
             await fetchLabor();
         } catch (err: any) {
@@ -283,7 +283,7 @@ export default function LaborManager() {
                         >
                             <div className="flex items-start justify-between gap-3">
                                 <span className="font-mono text-xs font-bold badge badge-ghost h-auto py-1 break-all">
-                                    {lab.id}
+                                    {lab.code}
                                 </span>
                                 <span className="font-bold text-primary font-mono text-base whitespace-nowrap shrink-0">
                                     ${lab.baseDailyWage.toFixed(2)}<span className="text-xs font-normal text-base-content/60">/día</span>
@@ -315,7 +315,7 @@ export default function LaborManager() {
                                     <button
                                         type="button"
                                         className="btn btn-xs btn-outline btn-error whitespace-nowrap w-20"
-                                        onClick={() => handleDelete(lab.id)}
+                                        onClick={() => handleDelete(lab)}
                                     >
                                         Eliminar
                                     </button>
@@ -331,7 +331,7 @@ export default function LaborManager() {
                 <table className="table table-zebra table-sm w-full [&_th]:px-2.5 [&_td]:px-2.5">
                     <thead>
                         <tr>
-                            <th className="whitespace-nowrap">ID</th>
+                            <th className="whitespace-nowrap">Código</th>
                             <th>Descripción</th>
                             <th className="whitespace-nowrap">Salario Diario</th>
                             <th className="whitespace-nowrap">Tipo de Motor</th>
@@ -355,7 +355,7 @@ export default function LaborManager() {
                         ) : (
                             labors.map((lab) => (
                                 <tr key={lab.id}>
-                                    <td className="font-semibold whitespace-nowrap">{lab.id}</td>
+                                    <td className="font-semibold whitespace-nowrap">{lab.code}</td>
                                     <td className="break-words">{lab.description}</td>
                                     <td className="whitespace-nowrap font-mono">${lab.baseDailyWage.toFixed(2)}</td>
                                     <td>{renderMotorTypeBadges(lab.paraTipoM)}</td>
@@ -375,7 +375,7 @@ export default function LaborManager() {
                                             <button
                                                 type="button"
                                                 className="btn btn-xs btn-outline btn-error whitespace-nowrap w-20"
-                                                onClick={() => handleDelete(lab.id)}
+                                                onClick={() => handleDelete(lab)}
                                             >
                                                 Eliminar
                                             </button>
@@ -396,33 +396,31 @@ export default function LaborManager() {
                             <h3 className="font-bold text-lg">
                                 {isEditing ? 'Editar Cargo' : 'Registrar Nuevo Cargo'}
                             </h3>
-                            {!isEditing && (
-                                <div className="flex flex-wrap items-center justify-center sm:justify-end gap-1.5">
-                                    <button
-                                        type="button"
-                                        data-skip-codif-blur="true"
-                                        className="btn btn-xs btn-warning whitespace-nowrap w-32"
-                                        onClick={() => setIsPickerOpen(true)}
-                                    >
-                                        Usar codificación
-                                    </button>
-                                    <button
-                                        type="button"
-                                        data-skip-codif-blur="true"
-                                        className="btn btn-xs btn-outline btn-primary whitespace-nowrap w-32"
-                                        onClick={() =>
-                                            setCreateCodifState({
-                                                isOpen: true,
-                                                initialCode:
-                                                    extractCodificationPrefix(currentLabor.id) ||
-                                                    currentLabor.id.trim().slice(0, 3),
-                                            })
-                                        }
-                                    >
-                                        + Codificación
-                                    </button>
-                                </div>
-                            )}
+                            <div className="flex flex-wrap items-center justify-center sm:justify-end gap-1.5">
+                                <button
+                                    type="button"
+                                    data-skip-codif-blur="true"
+                                    className="btn btn-xs btn-warning whitespace-nowrap w-32"
+                                    onClick={() => setIsPickerOpen(true)}
+                                >
+                                    Usar codificación
+                                </button>
+                                <button
+                                    type="button"
+                                    data-skip-codif-blur="true"
+                                    className="btn btn-xs btn-outline btn-primary whitespace-nowrap w-32"
+                                    onClick={() =>
+                                        setCreateCodifState({
+                                            isOpen: true,
+                                            initialCode:
+                                                extractCodificationPrefix(currentLabor.code) ||
+                                                currentLabor.code.trim().slice(0, 3),
+                                        })
+                                    }
+                                >
+                                    + Codificación
+                                </button>
+                            </div>
                         </div>
 
                         {modalError && (
@@ -439,20 +437,19 @@ export default function LaborManager() {
                         <form onSubmit={handleSubmit} className="flex flex-col gap-4">
                             <div className="form-control">
                                 <label className="label">
-                                    <span className="label-text">ID del Cargo*</span>
+                                    <span className="label-text">Código del Cargo*</span>
                                 </label>
                                 <input
-                                    ref={idInputRef}
-                                    id="input-lab-id"
+                                    ref={codeInputRef}
+                                    id="input-lab-code"
                                     type="text"
-                                    name="id"
-                                    value={currentLabor.id}
+                                    name="code"
+                                    value={currentLabor.code}
                                     onChange={handleInputChange}
-                                    onBlur={handleIdBlur}
+                                    onBlur={handleCodeBlur}
                                     className="input input-bordered w-full"
                                     placeholder="Ej: MDO-001"
                                     required
-                                    disabled={isEditing}
                                 />
                             </div>
                             <div className="form-control">
@@ -521,8 +518,8 @@ export default function LaborManager() {
                     setCreateCodifState({
                         isOpen: true,
                         initialCode:
-                            extractCodificationPrefix(currentLabor.id) ||
-                            currentLabor.id.trim().slice(0, 3),
+                            extractCodificationPrefix(currentLabor.code) ||
+                            currentLabor.code.trim().slice(0, 3),
                     })
                 }
             />

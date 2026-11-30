@@ -38,14 +38,12 @@ public class ApuService {
 
     @Transactional
     public Process createProcess(Process process) {
-        if (process.getServiceRequest() == null || process.getServiceRequest().isBlank()) {
-            throw new RuntimeException("El ID de la solicitud de servicio (obra) es obligatorio.");
+        String cleanCode = validateProcessCode(process.getCode());
+        if (processRepository.existsByCodeIgnoreCase(cleanCode)) {
+            throw new RuntimeException("Ya existe un proceso registrado con el código: " + cleanCode);
         }
-        String cleanId = process.getServiceRequest().trim();
-        if (processRepository.existsById(cleanId)) {
-            throw new RuntimeException("Ya existe un proceso registrado con la solicitud: " + cleanId);
-        }
-        process.setServiceRequest(cleanId);
+        process.setId(null);
+        process.setCode(cleanCode);
 
         if (process.getCompany() == null || process.getCompany().getId() == null) {
             throw new RuntimeException("La empresa del proceso es obligatoria.");
@@ -62,16 +60,26 @@ public class ApuService {
 
     public List<Process> getAllProcesses() {
         List<Process> processes = processRepository.findAll();
-        processes.forEach(p -> sortServicesBySequence(p.getServices(), p.getServiceRequest()));
+        processes.forEach(p -> sortServicesBySequence(p.getServices(), p.getCode()));
         return processes;
     }
 
-    public ProcessResponseDTO getProcessByServiceRequest(String serviceRequest) {
-        Process process = processRepository.findById(serviceRequest)
-                .orElseThrow(() -> new RuntimeException("No se encontró ningún proceso con la solicitud: " + serviceRequest));
+    public ProcessResponseDTO getProcessById(String id) {
+        Process process = processRepository.findById(id)
+                .orElseThrow(() -> new RuntimeException("No se encontró ningún proceso con el ID: " + id));
+        return buildProcessResponse(process);
+    }
 
-        List<ProcessService> services = processServiceRepository.findByProcessServiceRequest(serviceRequest);
-        sortServicesBySequence(services, serviceRequest);
+    public ProcessResponseDTO getProcessByCode(String code) {
+        String cleanCode = validateProcessCode(code);
+        Process process = processRepository.findByCodeIgnoreCase(cleanCode)
+                .orElseThrow(() -> new RuntimeException("No se encontró ningún proceso con el código: " + cleanCode));
+        return buildProcessResponse(process);
+    }
+
+    private ProcessResponseDTO buildProcessResponse(Process process) {
+        List<ProcessService> services = processServiceRepository.findByProcessId(process.getId());
+        sortServicesBySequence(services, process.getCode());
 
         BigDecimal totalCalculatedPrice = services.stream()
                 .map(s -> s.getCalculatedUnitPrice() != null ? s.getCalculatedUnitPrice() : BigDecimal.ZERO)
@@ -113,14 +121,20 @@ public class ApuService {
         List<Process> results = processRepository.searchApus(
                 companyId, companyName, mainProcess, description, power, serial, brand, location
         );
-        results.forEach(p -> sortServicesBySequence(p.getServices(), p.getServiceRequest()));
+        results.forEach(p -> sortServicesBySequence(p.getServices(), p.getCode()));
         return results;
     }
 
     @Transactional
-    public Process updateProcess(String serviceRequest, Process updatedData) {
-        Process existing = processRepository.findById(serviceRequest)
-                .orElseThrow(() -> new RuntimeException("No se encontró el proceso con la solicitud: " + serviceRequest));
+    public Process updateProcess(String id, Process updatedData) {
+        Process existing = processRepository.findById(id)
+                .orElseThrow(() -> new RuntimeException("No se encontró el proceso con el ID: " + id));
+
+        String oldCode = existing.getCode();
+        String cleanCode = validateProcessCode(updatedData.getCode());
+        if (!oldCode.equalsIgnoreCase(cleanCode) && processRepository.existsByCodeIgnoreCase(cleanCode)) {
+            throw new RuntimeException("Ya existe un proceso registrado con el código: " + cleanCode);
+        }
 
         if (updatedData.getCompany() == null || updatedData.getCompany().getId() == null) {
             throw new RuntimeException("La empresa del proceso es obligatoria.");
@@ -128,6 +142,7 @@ public class ApuService {
         Company company = companyRepository.findById(updatedData.getCompany().getId())
                 .orElseThrow(() -> new RuntimeException("Empresa no encontrada: " + updatedData.getCompany().getId()));
 
+        existing.setCode(cleanCode);
         existing.setCompany(company);
         existing.setMainProcess(updatedData.getMainProcess());
         existing.setPower(resolveOrCreatePower(updatedData.getPower()));
@@ -137,7 +152,48 @@ public class ApuService {
         existing.setLocation(updatedData.getLocation());
         existing.touchUpdatedAt();
 
+        if (!oldCode.equals(cleanCode)) {
+            updateChildServiceCodesForProcess(existing, oldCode, cleanCode);
+        }
+
         return processRepository.save(existing);
+    }
+
+    private void updateChildServiceCodesForProcess(Process process, String oldCode, String newCode) {
+        List<ProcessService> services = processServiceRepository.findByProcessId(process.getId());
+        if (services.isEmpty()) {
+            return;
+        }
+        String oldPrefix = oldCode + "-";
+        String newPrefix = newCode + "-";
+        boolean onlyCaseChanged = oldCode.equalsIgnoreCase(newCode);
+
+        for (ProcessService service : services) {
+            String currentCode = service.getCode();
+            if (currentCode != null && currentCode.regionMatches(true, 0, oldPrefix, 0, oldPrefix.length())) {
+                String suffix = currentCode.substring(oldPrefix.length());
+                String candidateCode = newPrefix + suffix;
+                if (candidateCode.length() > 40) {
+                    throw new RuntimeException("El código generado para el servicio (" + candidateCode + ") supera los 40 caracteres.");
+                }
+                if (!onlyCaseChanged && processServiceRepository.existsByCodeIgnoreCase(candidateCode)) {
+                    throw new RuntimeException("Ya existe un servicio registrado con el código: " + candidateCode);
+                }
+                service.setCode(candidateCode);
+                service.touchUpdatedAt();
+            }
+        }
+    }
+
+    private String validateProcessCode(String rawCode) {
+        if (rawCode == null || rawCode.isBlank()) {
+            throw new RuntimeException("El código de la solicitud de servicio (obra) es obligatorio.");
+        }
+        String cleaned = rawCode.trim();
+        if (cleaned.length() > 20) {
+            throw new RuntimeException("El código de la solicitud de servicio no puede superar los 20 caracteres.");
+        }
+        return cleaned;
     }
 
     private String resolveOrCreatePower(String rawPower) {
@@ -179,11 +235,11 @@ public class ApuService {
     }
 
     @Transactional
-    public void deleteProcess(String serviceRequest) {
-        if (!processRepository.existsById(serviceRequest)) {
-            throw new RuntimeException("No se puede eliminar: No se encontró ningún proceso con la solicitud " + serviceRequest);
+    public void deleteProcess(String id) {
+        if (!processRepository.existsById(id)) {
+            throw new RuntimeException("No se puede eliminar: No se encontró ningún proceso con el ID " + id);
         }
-        processRepository.deleteById(serviceRequest);
+        processRepository.deleteById(id);
     }
 
     // ==========================================
@@ -192,20 +248,21 @@ public class ApuService {
 
     @Transactional
     public ProcessService createService(
-            String processServiceRequest,
+            String processId,
             ProcessService service,
             List<ServiceMaterial> materials,
             List<ServiceEquipment> equipments,
             List<ServiceLabor> labors
     ) {
-        Process parentProcess = processRepository.findById(processServiceRequest)
-                .orElseThrow(() -> new RuntimeException("No se encontró el proceso padre con la solicitud: " + processServiceRequest));
+        Process parentProcess = processRepository.findById(processId)
+                .orElseThrow(() -> new RuntimeException("No se encontró el proceso padre con el ID: " + processId));
 
         List<ServiceMaterial> safeMaterials = materials != null ? materials : Collections.emptyList();
         List<ServiceEquipment> safeEquipments = equipments != null ? equipments : Collections.emptyList();
         List<ServiceLabor> safeLabors = labors != null ? labors : Collections.emptyList();
 
-        service.setId(generateNextServiceId(processServiceRequest));
+        service.setId(null);
+        service.setCode(generateNextServiceCode(parentProcess));
         service.setProcess(parentProcess);
 
         recalcularTotales(service, safeMaterials, safeEquipments, safeLabors);
@@ -218,12 +275,11 @@ public class ApuService {
         return processServiceRepository.save(service);
     }
 
-    public List<ProcessService> getServicesByProcess(String processServiceRequest) {
-        if (!processRepository.existsById(processServiceRequest)) {
-            throw new RuntimeException("No se encontró ningún proceso con la solicitud: " + processServiceRequest);
-        }
-        List<ProcessService> services = processServiceRepository.findByProcessServiceRequest(processServiceRequest);
-        sortServicesBySequence(services, processServiceRequest);
+    public List<ProcessService> getServicesByProcess(String processId) {
+        Process process = processRepository.findById(processId)
+                .orElseThrow(() -> new RuntimeException("No se encontró ningún proceso con el ID: " + processId));
+        List<ProcessService> services = processServiceRepository.findByProcessId(processId);
+        sortServicesBySequence(services, process.getCode());
         return services;
     }
 
@@ -324,33 +380,42 @@ public class ApuService {
     // MOTOR DE CÁLCULO Y UTILIDADES DE SECUENCIA
     // ==========================================
 
-    private String generateNextServiceId(String processServiceRequest) {
-        List<ProcessService> existingServices = processServiceRepository.findByProcessServiceRequest(processServiceRequest);
-        String prefix = processServiceRequest + "-";
+    private String generateNextServiceCode(Process parentProcess) {
+        List<ProcessService> existingServices = processServiceRepository.findByProcessId(parentProcess.getId());
+        String prefix = parentProcess.getCode() + "-";
         int maxSuffix = -1;
 
         for (ProcessService s : existingServices) {
-            int suffix = extractSequenceNumber(s.getId(), prefix);
-            if (suffix > maxSuffix) {
+            int suffix = extractSequenceNumber(s.getCode(), prefix);
+            if (suffix != Integer.MAX_VALUE && suffix > maxSuffix) {
                 maxSuffix = suffix;
             }
         }
 
-        return prefix + (maxSuffix + 1);
+        int nextNumber = maxSuffix + 1;
+        String candidate = prefix + nextNumber;
+        while (processServiceRepository.existsByCodeIgnoreCase(candidate)) {
+            nextNumber++;
+            candidate = prefix + nextNumber;
+        }
+        if (candidate.length() > 40) {
+            throw new RuntimeException("El código generado para el servicio (" + candidate + ") supera los 40 caracteres.");
+        }
+        return candidate;
     }
 
-    private void sortServicesBySequence(List<ProcessService> services, String processServiceRequest) {
+    private void sortServicesBySequence(List<ProcessService> services, String processCode) {
         if (services == null || services.isEmpty()) return;
-        String prefix = processServiceRequest + "-";
-        services.sort(Comparator.comparingInt(s -> extractSequenceNumber(s.getId(), prefix)));
+        String prefix = processCode + "-";
+        services.sort(Comparator.comparingInt(s -> extractSequenceNumber(s.getCode(), prefix)));
     }
 
-    private int extractSequenceNumber(String serviceId, String prefix) {
-        if (serviceId == null || !serviceId.startsWith(prefix)) {
+    private int extractSequenceNumber(String serviceCode, String prefix) {
+        if (serviceCode == null || !serviceCode.regionMatches(true, 0, prefix, 0, prefix.length())) {
             return Integer.MAX_VALUE;
         }
         try {
-            return Integer.parseInt(serviceId.substring(prefix.length()));
+            return Integer.parseInt(serviceCode.substring(prefix.length()));
         } catch (NumberFormatException e) {
             return Integer.MAX_VALUE;
         }
@@ -376,11 +441,12 @@ public class ApuService {
 
             if (!MotorTypeUtil.isCompatible(catMat.getParaTipoM(), processTipoM)) {
                 throw new RuntimeException(
-                        "El material '" + catMat.getId() + "' (" + catMat.getDescription()
+                        "El material '" + catMat.getCode() + "' (" + catMat.getDescription()
                                 + ") no corresponde a obras con motor tipo " + processTipoM + "."
                 );
             }
 
+            sm.setMaterial(catMat);
             sm.setDescriptionSnapshot(catMat.getDescription());
             sm.setUnitSnapshot(catMat.getUnit());
             sm.setCostApplied(catMat.getBaseCost());
@@ -403,11 +469,12 @@ public class ApuService {
 
             if (!MotorTypeUtil.isCompatible(catEq.getParaTipoM(), processTipoM)) {
                 throw new RuntimeException(
-                        "El equipo '" + catEq.getId() + "' (" + catEq.getDescription()
+                        "El equipo '" + catEq.getCode() + "' (" + catEq.getDescription()
                                 + ") no corresponde a obras con motor tipo " + processTipoM + "."
                 );
             }
 
+            se.setEquipment(catEq);
             se.setDescriptionSnapshot(catEq.getDescription());
             se.setValueApplied(catEq.getBaseValue());
             se.setDepreciationFactorApplied(catEq.getDepreciationFactor());
@@ -430,11 +497,12 @@ public class ApuService {
 
             if (!MotorTypeUtil.isCompatible(catLab.getParaTipoM(), processTipoM)) {
                 throw new RuntimeException(
-                        "El cargo de mano de obra '" + catLab.getId() + "' (" + catLab.getDescription()
+                        "El cargo de mano de obra '" + catLab.getCode() + "' (" + catLab.getDescription()
                                 + ") no corresponde a obras con motor tipo " + processTipoM + "."
                 );
             }
 
+            sl.setLabor(catLab);
             sl.setDescriptionSnapshot(catLab.getDescription());
             sl.setDailyWageApplied(catLab.getBaseDailyWage());
 

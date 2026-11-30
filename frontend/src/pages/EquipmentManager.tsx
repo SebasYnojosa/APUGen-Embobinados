@@ -12,10 +12,10 @@ import {
     serializeParaTipoM,
 } from '../utils/codificationUtils';
 import { formatDateTime } from '../utils/dateUtils';
-import type { CatalogCodification, Equipment, MotorType } from '../types';
+import type { CatalogCodification, Equipment, EquipmentRequest, MotorType } from '../types';
 
 interface EquipmentFormState {
-    id: string;
+    code: string;
     description: string;
     baseValue: string;
     depreciationFactor: string;
@@ -23,7 +23,7 @@ interface EquipmentFormState {
 }
 
 const INITIAL_FORM: EquipmentFormState = {
-    id: '',
+    code: '',
     description: '',
     baseValue: '',
     depreciationFactor: '',
@@ -42,7 +42,8 @@ export default function EquipmentManager() {
     const [modalSuccess, setModalSuccess] = useState<string | null>(null);
 
     const [currentEquipment, setCurrentEquipment] = useState<EquipmentFormState>(INITIAL_FORM);
-    const [isEditing, setIsEditing] = useState<boolean>(false);
+    const [editingId, setEditingId] = useState<string | null>(null);
+    const isEditing = editingId !== null;
 
     // Sub-popups de codificaciones
     const [isPickerOpen, setIsPickerOpen] = useState<boolean>(false);
@@ -52,7 +53,7 @@ export default function EquipmentManager() {
     }>({ isOpen: false, initialCode: '' });
 
     const lastPromptedCodeRef = useRef<string | null>(null);
-    const idInputRef = useRef<HTMLInputElement>(null);
+    const codeInputRef = useRef<HTMLInputElement>(null);
     const descInputRef = useRef<HTMLInputElement>(null);
 
     const fetchEquipment = async () => {
@@ -86,8 +87,7 @@ export default function EquipmentManager() {
         setCurrentEquipment((prev) => ({ ...prev, [name]: value }));
     };
 
-    const handleIdBlur = (e: React.FocusEvent<HTMLInputElement>) => {
-        if (isEditing) return;
+    const handleCodeBlur = (e: React.FocusEvent<HTMLInputElement>) => {
         const related = e.relatedTarget as HTMLElement | null;
         if (related?.closest('[data-skip-codif-blur="true"]')) return;
 
@@ -102,22 +102,22 @@ export default function EquipmentManager() {
     };
 
     const openCreateModal = () => {
-        setIsEditing(false);
+        setEditingId(null);
         setModalError(null);
         setModalSuccess(null);
         lastPromptedCodeRef.current = null;
         setCurrentEquipment(INITIAL_FORM);
         setIsModalOpen(true);
-        window.setTimeout(() => idInputRef.current?.focus(), 40);
+        window.setTimeout(() => codeInputRef.current?.focus(), 40);
     };
 
     const openEditModal = (equ: Equipment) => {
-        setIsEditing(true);
+        setEditingId(equ.id);
         setModalError(null);
         setModalSuccess(null);
-        lastPromptedCodeRef.current = null;
+        lastPromptedCodeRef.current = extractCodificationPrefix(equ.code);
         setCurrentEquipment({
-            id: equ.id,
+            code: equ.code,
             description: equ.description,
             baseValue: String(equ.baseValue),
             depreciationFactor: String(equ.depreciationFactor),
@@ -136,11 +136,11 @@ export default function EquipmentManager() {
     const handleSelectCodification = (codif: CatalogCodification) => {
         setCurrentEquipment((prev) => ({
             ...prev,
-            id: applyCodificationToId(prev.id, codif.code),
+            code: applyCodificationToId(prev.code, codif.code),
         }));
         lastPromptedCodeRef.current = codif.code.toUpperCase();
         window.setTimeout(() => {
-            const el = idInputRef.current;
+            const el = codeInputRef.current;
             if (el) {
                 el.focus();
                 el.setSelectionRange(el.value.length, el.value.length);
@@ -152,25 +152,25 @@ export default function EquipmentManager() {
         setCodifications((prev) => [...prev, created]);
         lastPromptedCodeRef.current = created.code.toUpperCase();
 
-        const currentTrimmed = currentEquipment.id.trim();
+        const currentTrimmed = currentEquipment.code.trim();
         const existingPrefix = extractCodificationPrefix(currentTrimmed);
 
         if (!currentTrimmed || !existingPrefix || existingPrefix !== created.code.toUpperCase()) {
             setCurrentEquipment((prev) => ({
                 ...prev,
-                id: applyCodificationToId(prev.id, created.code),
+                code: applyCodificationToId(prev.code, created.code),
             }));
             window.setTimeout(() => {
-                const el = idInputRef.current;
+                const el = codeInputRef.current;
                 if (el) {
                     el.focus();
                     el.setSelectionRange(el.value.length, el.value.length);
                 }
             }, 40);
         } else if (currentTrimmed.length === 3) {
-            setCurrentEquipment((prev) => ({ ...prev, id: `${created.code}-` }));
+            setCurrentEquipment((prev) => ({ ...prev, code: `${created.code}-` }));
             window.setTimeout(() => {
-                const el = idInputRef.current;
+                const el = codeInputRef.current;
                 if (el) {
                     el.focus();
                     el.setSelectionRange(el.value.length, el.value.length);
@@ -204,8 +204,8 @@ export default function EquipmentManager() {
             return;
         }
 
-        const payload: Equipment = {
-            id: currentEquipment.id.trim(),
+        const payload: EquipmentRequest = {
+            code: currentEquipment.code.trim(),
             description: currentEquipment.description.trim(),
             baseValue: parsedBaseValue,
             depreciationFactor: parsedDepreciation,
@@ -213,30 +213,30 @@ export default function EquipmentManager() {
         };
 
         try {
-            if (isEditing) {
-                await catalogService.updateEquipment(payload.id, payload);
+            if (isEditing && editingId) {
+                await catalogService.updateEquipment(editingId, payload);
                 setSuccessMessage('Equipo actualizado exitosamente.');
                 await fetchEquipment();
                 closeModal();
             } else {
-                await catalogService.createEquipment(payload);
+                const created = await catalogService.createEquipment(payload);
                 await fetchEquipment();
-                setModalSuccess(`¡Equipo ${payload.id} registrado! Puedes registrar otro.`);
+                setModalSuccess(`¡Equipo ${created.code} registrado! Puedes registrar otro.`);
                 setCurrentEquipment(INITIAL_FORM);
                 lastPromptedCodeRef.current = null;
-                window.setTimeout(() => idInputRef.current?.focus(), 40);
+                window.setTimeout(() => codeInputRef.current?.focus(), 40);
             }
         } catch (err: any) {
             setModalError(err.response?.data?.message || 'Ocurrió un error al procesar la solicitud.');
         }
     };
 
-    const handleDelete = async (id: string) => {
-        if (!confirm(`¿Estás seguro de que deseas eliminar el equipo con ID: ${id}?`)) return;
+    const handleDelete = async (equ: Equipment) => {
+        if (!confirm(`¿Estás seguro de que deseas eliminar el equipo con código: ${equ.code}?`)) return;
         setError(null);
         setSuccessMessage(null);
         try {
-            await catalogService.deleteEquipment(id);
+            await catalogService.deleteEquipment(equ.id);
             setSuccessMessage('Equipo eliminado correctamente.');
             await fetchEquipment();
         } catch (err: any) {
@@ -299,7 +299,7 @@ export default function EquipmentManager() {
                         >
                             <div className="flex items-start justify-between gap-3">
                                 <span className="font-mono text-xs font-bold badge badge-ghost h-auto py-1 break-all">
-                                    {equ.id}
+                                    {equ.code}
                                 </span>
                                 <div className="text-right shrink-0">
                                     <span className="block font-bold text-primary font-mono text-base whitespace-nowrap">
@@ -336,7 +336,7 @@ export default function EquipmentManager() {
                                     <button
                                         type="button"
                                         className="btn btn-xs btn-outline btn-error whitespace-nowrap w-20"
-                                        onClick={() => handleDelete(equ.id)}
+                                        onClick={() => handleDelete(equ)}
                                     >
                                         Eliminar
                                     </button>
@@ -352,7 +352,7 @@ export default function EquipmentManager() {
                 <table className="table table-zebra table-sm w-full [&_th]:px-2.5 [&_td]:px-2.5">
                     <thead>
                         <tr>
-                            <th className="whitespace-nowrap">ID</th>
+                            <th className="whitespace-nowrap">Código</th>
                             <th>Descripción</th>
                             <th className="whitespace-nowrap">Precio Base</th>
                             <th className="whitespace-nowrap">F. Depreciación</th>
@@ -377,7 +377,7 @@ export default function EquipmentManager() {
                         ) : (
                             equipments.map((equ) => (
                                 <tr key={equ.id}>
-                                    <td className="font-semibold whitespace-nowrap">{equ.id}</td>
+                                    <td className="font-semibold whitespace-nowrap">{equ.code}</td>
                                     <td className="break-words">{equ.description}</td>
                                     <td className="whitespace-nowrap">
                                         <span className="badge badge-ghost font-mono">
@@ -402,7 +402,7 @@ export default function EquipmentManager() {
                                             <button
                                                 type="button"
                                                 className="btn btn-xs btn-outline btn-error whitespace-nowrap w-20"
-                                                onClick={() => handleDelete(equ.id)}
+                                                onClick={() => handleDelete(equ)}
                                             >
                                                 Eliminar
                                             </button>
@@ -423,33 +423,31 @@ export default function EquipmentManager() {
                             <h3 className="font-bold text-lg">
                                 {isEditing ? 'Editar Equipo' : 'Registrar Nuevo Equipo'}
                             </h3>
-                            {!isEditing && (
-                                <div className="flex flex-wrap items-center justify-center sm:justify-end gap-1.5">
-                                    <button
-                                        type="button"
-                                        data-skip-codif-blur="true"
-                                        className="btn btn-xs btn-warning whitespace-nowrap w-32"
-                                        onClick={() => setIsPickerOpen(true)}
-                                    >
-                                        Usar codificación
-                                    </button>
-                                    <button
-                                        type="button"
-                                        data-skip-codif-blur="true"
-                                        className="btn btn-xs btn-outline btn-primary whitespace-nowrap w-32"
-                                        onClick={() =>
-                                            setCreateCodifState({
-                                                isOpen: true,
-                                                initialCode:
-                                                    extractCodificationPrefix(currentEquipment.id) ||
-                                                    currentEquipment.id.trim().slice(0, 3),
-                                            })
-                                        }
-                                    >
-                                        + Codificación
-                                    </button>
-                                </div>
-                            )}
+                            <div className="flex flex-wrap items-center justify-center sm:justify-end gap-1.5">
+                                <button
+                                    type="button"
+                                    data-skip-codif-blur="true"
+                                    className="btn btn-xs btn-warning whitespace-nowrap w-32"
+                                    onClick={() => setIsPickerOpen(true)}
+                                >
+                                    Usar codificación
+                                </button>
+                                <button
+                                    type="button"
+                                    data-skip-codif-blur="true"
+                                    className="btn btn-xs btn-outline btn-primary whitespace-nowrap w-32"
+                                    onClick={() =>
+                                        setCreateCodifState({
+                                            isOpen: true,
+                                            initialCode:
+                                                extractCodificationPrefix(currentEquipment.code) ||
+                                                currentEquipment.code.trim().slice(0, 3),
+                                        })
+                                    }
+                                >
+                                    + Codificación
+                                </button>
+                            </div>
                         </div>
 
                         {modalError && (
@@ -466,20 +464,19 @@ export default function EquipmentManager() {
                         <form onSubmit={handleSubmit} className="flex flex-col gap-4">
                             <div className="form-control">
                                 <label className="label">
-                                    <span className="label-text">ID del Equipo*</span>
+                                    <span className="label-text">Código del Equipo*</span>
                                 </label>
                                 <input
-                                    ref={idInputRef}
-                                    id="input-equ-id"
+                                    ref={codeInputRef}
+                                    id="input-equ-code"
                                     type="text"
-                                    name="id"
-                                    value={currentEquipment.id}
+                                    name="code"
+                                    value={currentEquipment.code}
                                     onChange={handleInputChange}
-                                    onBlur={handleIdBlur}
+                                    onBlur={handleCodeBlur}
                                     className="input input-bordered w-full"
                                     placeholder="Ej: EQU-001"
                                     required
-                                    disabled={isEditing}
                                 />
                             </div>
                             <div className="form-control">
@@ -565,8 +562,8 @@ export default function EquipmentManager() {
                     setCreateCodifState({
                         isOpen: true,
                         initialCode:
-                            extractCodificationPrefix(currentEquipment.id) ||
-                            currentEquipment.id.trim().slice(0, 3),
+                            extractCodificationPrefix(currentEquipment.code) ||
+                            currentEquipment.code.trim().slice(0, 3),
                     })
                 }
             />

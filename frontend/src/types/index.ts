@@ -3,9 +3,15 @@
 // ==========================================
 export interface Company {
     id: string;
+    code: string;
     name: string;
     createdAt?: string;
     updatedAt?: string;
+}
+
+export interface CompanyRequest {
+    code: string;
+    name: string;
 }
 
 export interface Brand {
@@ -32,6 +38,7 @@ export interface PowerRequest {
 
 export interface Material {
     id: string;
+    code: string;
     description: string;
     unit: string;
     baseCost: number;
@@ -40,8 +47,17 @@ export interface Material {
     updatedAt?: string;
 }
 
+export interface MaterialRequest {
+    code: string;
+    description: string;
+    unit: string;
+    baseCost: number;
+    paraTipoM?: string;
+}
+
 export interface Equipment {
     id: string;
+    code: string;
     description: string;
     baseValue: number;
     depreciationFactor: number;
@@ -50,13 +66,29 @@ export interface Equipment {
     updatedAt?: string;
 }
 
+export interface EquipmentRequest {
+    code: string;
+    description: string;
+    baseValue: number;
+    depreciationFactor: number;
+    paraTipoM?: string;
+}
+
 export interface Labor {
     id: string;
+    code: string;
     description: string;
     baseDailyWage: number;
     paraTipoM?: string;
     createdAt?: string;
     updatedAt?: string;
+}
+
+export interface LaborRequest {
+    code: string;
+    description: string;
+    baseDailyWage: number;
+    paraTipoM?: string;
 }
 
 export type CodificationType = 'mat' | 'equ' | 'mdo';
@@ -114,7 +146,8 @@ export interface ServiceLabor {
 // SERVICIO INDIVIDUAL (APU DE UNA OBRA)
 // ==========================================
 export interface ProcessService {
-    id: string; // Ej: SR-2026-001-0
+    id: string; // UUID
+    code: string; // Ej: SR-2026-001-0
     description: string;
 
     // Variables de Cálculo
@@ -143,7 +176,8 @@ export interface ProcessService {
 // CABECERA DEL PROCESO (OBRA COMPLETA)
 // ==========================================
 export interface Process {
-    serviceRequest: string;
+    id: string; // UUID
+    code: string; // Código único de Solicitud de Servicio / Obra
     company: Company;
     mainProcess: string;
     power?: string;
@@ -160,7 +194,7 @@ export interface Process {
 // DTOs DE PETICIÓN Y RESPUESTA
 // ==========================================
 export interface ProcessRequestDTO {
-    serviceRequest: string;
+    code: string;
     companyId: string;
     mainProcess: string;
     power?: string;

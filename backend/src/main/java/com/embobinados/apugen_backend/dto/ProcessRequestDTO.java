@@ -4,7 +4,7 @@ import lombok.Data;
 
 @Data
 public class ProcessRequestDTO {
-    private String serviceRequest;
+    private String code;
     private String companyId;
     private String mainProcess;
     private String power;

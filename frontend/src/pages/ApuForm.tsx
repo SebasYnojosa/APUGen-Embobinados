@@ -45,11 +45,12 @@ export default function ApuForm() {
     const navigate = useNavigate();
     const [searchParams] = useSearchParams();
 
-    const createForProcess = searchParams.get('serviceRequest');
+    const createForProcessId = searchParams.get('processId');
     const editServiceId = searchParams.get('serviceId');
     const isEditing = Boolean(editServiceId);
 
     const [parentProcess, setParentProcess] = useState<Process | null>(null);
+    const [editingServiceCode, setEditingServiceCode] = useState<string>('');
     const [catalogMaterials, setCatalogMaterials] = useState<Material[]>([]);
     const [catalogEquipments, setCatalogEquipments] = useState<Equipment[]>([]);
     const [catalogLabors, setCatalogLabors] = useState<Labor[]>([]);
@@ -60,7 +61,7 @@ export default function ApuForm() {
     const [highlightedIndex, setHighlightedIndex] = useState(-1);
     const listsContainerRef = useRef<HTMLDivElement>(null);
 
-    // Control de codificaciones (botón amarillo activo al seleccionar input de ID + popups)
+    // Control de codificaciones (botón amarillo activo al seleccionar input de código + popups)
     const [selectedIdInput, setSelectedIdInput] = useState<SelectedIdInput>(null);
     const [pickerTarget, setPickerTarget] = useState<SelectedIdInput>(null);
     const [createCodifModal, setCreateCodifModal] = useState<CreateCodifModalState | null>(null);
@@ -124,6 +125,7 @@ export default function ApuForm() {
                 if (editServiceId) {
                     const data = await apuService.getServiceById(editServiceId);
                     setParentProcess(data.process);
+                    setEditingServiceCode(data.service.code);
 
                     const s = data.service;
                     const loadedService = {
@@ -137,6 +139,7 @@ export default function ApuForm() {
 
                     const loadedMaterials = data.materials.map(m => ({
                         materialId: m.material.id,
+                        materialCode: m.material.code,
                         description: m.descriptionSnapshot,
                         unit: m.unitSnapshot,
                         price: m.costApplied,
@@ -146,6 +149,7 @@ export default function ApuForm() {
 
                     const loadedEquipments = data.equipments.map(e => ({
                         equipmentId: e.equipment.id,
+                        equipmentCode: e.equipment.code,
                         description: e.descriptionSnapshot,
                         baseValue: e.valueApplied,
                         depreciation: e.depreciationFactorApplied,
@@ -155,6 +159,7 @@ export default function ApuForm() {
 
                     const loadedLabors = data.labors.map(l => ({
                         laborId: l.labor.id,
+                        laborCode: l.labor.code,
                         description: l.descriptionSnapshot,
                         dailyWage: l.dailyWageApplied,
                         dotation: l.dotation,
@@ -172,8 +177,8 @@ export default function ApuForm() {
 
                     setLabors(loadedLabors);
                     setOriginalLabors(loadedLabors);
-                } else if (createForProcess) {
-                    const data = await apuService.getProcessByServiceRequest(createForProcess);
+                } else if (createForProcessId) {
+                    const data = await apuService.getProcessById(createForProcessId);
                     setParentProcess(data.process);
                 } else {
                     alert('Debe seleccionar un proceso (obra) para crear o editar un servicio.');
@@ -185,7 +190,7 @@ export default function ApuForm() {
             }
         };
         loadContext();
-    }, [editServiceId, createForProcess, navigate]);
+    }, [editServiceId, createForProcessId, navigate]);
 
     const handleInputChange = (e: React.ChangeEvent<HTMLInputElement>) => {
         const { name, value } = e.target;
@@ -233,19 +238,19 @@ export default function ApuForm() {
         }, 40);
     };
 
-    const getCurrentRowId = (type: CodificationType, index: number): string => {
-        if (type === 'mat') return String(materials[index]?.materialId || '');
-        if (type === 'equ') return String(equipments[index]?.equipmentId || '');
-        return String(labors[index]?.laborId || '');
+    const getCurrentRowCode = (type: CodificationType, index: number): string => {
+        if (type === 'mat') return String(materials[index]?.materialCode || '');
+        if (type === 'equ') return String(equipments[index]?.equipmentCode || '');
+        return String(labors[index]?.laborCode || '');
     };
 
-    const setCurrentRowId = (type: CodificationType, index: number, newId: string) => {
+    const setCurrentRowCode = (type: CodificationType, index: number, newCode: string) => {
         if (type === 'mat') {
-            setMaterials((prev) => prev.map((item, i) => (i === index ? { ...item, materialId: newId } : item)));
+            setMaterials((prev) => prev.map((item, i) => (i === index ? { ...item, materialCode: newCode, materialId: '' } : item)));
         } else if (type === 'equ') {
-            setEquipments((prev) => prev.map((item, i) => (i === index ? { ...item, equipmentId: newId } : item)));
+            setEquipments((prev) => prev.map((item, i) => (i === index ? { ...item, equipmentCode: newCode, equipmentId: '' } : item)));
         } else {
-            setLabors((prev) => prev.map((item, i) => (i === index ? { ...item, laborId: newId } : item)));
+            setLabors((prev) => prev.map((item, i) => (i === index ? { ...item, laborCode: newCode, laborId: '' } : item)));
         }
     };
 
@@ -256,8 +261,8 @@ export default function ApuForm() {
         });
     };
 
-    const maybePromptNewCodification = (type: CodificationType, index: number, rawId: string): boolean => {
-        const prefix = extractCodificationPrefix(rawId);
+    const maybePromptNewCodification = (type: CodificationType, index: number, rawCode: string): boolean => {
+        const prefix = extractCodificationPrefix(rawCode);
         if (!prefix) return false;
 
         const exists = codifications.some((c) => c.code.toUpperCase() === prefix);
@@ -301,9 +306,9 @@ export default function ApuForm() {
     const handleSelectCodification = (codif: CatalogCodification) => {
         if (!pickerTarget) return;
         const { type, index } = pickerTarget;
-        const currentId = getCurrentRowId(type, index);
-        const updatedId = applyCodificationToId(currentId, codif.code);
-        setCurrentRowId(type, index, updatedId);
+        const currentCode = getCurrentRowCode(type, index);
+        const updatedCode = applyCodificationToId(currentCode, codif.code);
+        setCurrentRowCode(type, index, updatedCode);
         lastPromptedRef.current[`${type}-${index}`] = codif.code.toUpperCase();
         activeModalRef.current = false;
         setPickerTarget(null);
@@ -333,7 +338,7 @@ export default function ApuForm() {
         const key = `${lockedType}-${rowIndex}`;
         lastPromptedRef.current[key] = created.code.toUpperCase();
 
-        const currentTrimmed = getCurrentRowId(lockedType, rowIndex).trim();
+        const currentTrimmed = getCurrentRowCode(lockedType, rowIndex).trim();
         const existingPrefix = extractCodificationPrefix(currentTrimmed);
         const needsSuffix =
             !currentTrimmed ||
@@ -343,7 +348,7 @@ export default function ApuForm() {
             currentTrimmed.endsWith('-');
 
         if (needsSuffix) {
-            setCurrentRowId(lockedType, rowIndex, applyCodificationToId(currentTrimmed, created.code));
+            setCurrentRowCode(lockedType, rowIndex, applyCodificationToId(currentTrimmed, created.code));
             focusInputAtEnd(getRowIdInputElementId(lockedType, rowIndex));
         } else {
             focusElement(getRowDescInputElementId(lockedType, rowIndex));
@@ -362,9 +367,14 @@ export default function ApuForm() {
     const incompatibleInputClass = 'input-error !border-error !bg-error/10 !text-error';
 
     const getMaterialCatalogMatch = (mat: any): Material | undefined => {
-        const id = String(mat.materialId || '').trim().toLowerCase();
+        const id = String(mat.materialId || '').trim();
         if (id) {
-            return catalogMaterials.find((m) => m.id.toLowerCase() === id);
+            const byId = catalogMaterials.find((m) => m.id === id);
+            if (byId) return byId;
+        }
+        const code = String(mat.materialCode || '').trim().toLowerCase();
+        if (code) {
+            return catalogMaterials.find((m) => m.code.toLowerCase() === code);
         }
         if (!mat.isNew) {
             const desc = normalizeText(String(mat.description || ''));
@@ -382,9 +392,14 @@ export default function ApuForm() {
     };
 
     const getEquipmentCatalogMatch = (eq: any): Equipment | undefined => {
-        const id = String(eq.equipmentId || '').trim().toLowerCase();
+        const id = String(eq.equipmentId || '').trim();
         if (id) {
-            return catalogEquipments.find((e) => e.id.toLowerCase() === id);
+            const byId = catalogEquipments.find((e) => e.id === id);
+            if (byId) return byId;
+        }
+        const code = String(eq.equipmentCode || '').trim().toLowerCase();
+        if (code) {
+            return catalogEquipments.find((e) => e.code.toLowerCase() === code);
         }
         if (!eq.isNew) {
             const desc = normalizeText(String(eq.description || ''));
@@ -402,9 +417,14 @@ export default function ApuForm() {
     };
 
     const getLaborCatalogMatch = (lab: any): Labor | undefined => {
-        const id = String(lab.laborId || '').trim().toLowerCase();
+        const id = String(lab.laborId || '').trim();
         if (id) {
-            return catalogLabors.find((l) => l.id.toLowerCase() === id);
+            const byId = catalogLabors.find((l) => l.id === id);
+            if (byId) return byId;
+        }
+        const code = String(lab.laborCode || '').trim().toLowerCase();
+        if (code) {
+            return catalogLabors.find((l) => l.code.toLowerCase() === code);
         }
         if (!lab.isNew) {
             const desc = normalizeText(String(lab.description || ''));
@@ -422,7 +442,7 @@ export default function ApuForm() {
     };
 
     // ==========================================
-    // MATERIALES (ID + BÚSQUEDA POR DESCRIPCIÓN)
+    // MATERIALES (CÓDIGO + BÚSQUEDA POR DESCRIPCIÓN)
     // ==========================================
     const getFilteredMaterials = (query: string) => {
         const normalized = normalizeText(query);
@@ -435,7 +455,7 @@ export default function ApuForm() {
     };
 
     const addMaterial = () => {
-        setMaterials([...materials, { materialId: '', description: '', unit: '', price: '', quantity: '', isNew: false }]);
+        setMaterials([...materials, { materialId: '', materialCode: '', description: '', unit: '', price: '', quantity: '', isNew: false }]);
         focusElement(`input-material-id-${materials.length}`);
     };
     const removeMaterial = (index: number) => {
@@ -449,11 +469,17 @@ export default function ApuForm() {
         newMaterials[index] = { ...newMaterials[index], [field]: value };
         setMaterials(newMaterials);
     };
+    const updateMaterialCode = (index: number, value: string) => {
+        const newMaterials = [...materials];
+        newMaterials[index] = { ...newMaterials[index], materialCode: value, materialId: '' };
+        setMaterials(newMaterials);
+    };
     const selectMaterial = (index: number, found: Material) => {
         const newMats = [...materials];
         newMats[index] = {
             ...newMats[index],
             materialId: found.id,
+            materialCode: found.code,
             description: found.description,
             unit: found.unit,
             price: found.baseCost,
@@ -465,10 +491,10 @@ export default function ApuForm() {
             focusElement(`input-material-qty-${index}`);
         }
     };
-    const handleMaterialAutoFill = (index: number, idToSearch: string) => {
-        const trimmed = idToSearch.trim();
+    const handleMaterialAutoFill = (index: number, codeToSearch: string) => {
+        const trimmed = codeToSearch.trim();
         if (!trimmed) return;
-        const found = catalogMaterials.find(m => m.id.toLowerCase() === trimmed.toLowerCase());
+        const found = catalogMaterials.find(m => m.code.toLowerCase() === trimmed.toLowerCase());
         if (found) {
             selectMaterial(index, found);
         } else {
@@ -479,6 +505,7 @@ export default function ApuForm() {
             );
             newMats[index] = {
                 ...current,
+                materialId: '',
                 description: descBelongsToExisting ? '' : current.description,
                 unit: descBelongsToExisting ? '' : current.unit,
                 price: descBelongsToExisting ? '' : current.price,
@@ -497,7 +524,7 @@ export default function ApuForm() {
         if (current.isNew) {
             newMats[index] = { ...current, description: value };
         } else {
-            newMats[index] = { ...current, materialId: '', description: value, unit: '', price: '', isNew: false };
+            newMats[index] = { ...current, materialId: '', materialCode: '', description: value, unit: '', price: '', isNew: false };
         }
         setMaterials(newMats);
         setActiveDropdown(value.trim().length > 0 ? { type: 'material', index } : null);
@@ -539,7 +566,7 @@ export default function ApuForm() {
     };
 
     // ==========================================
-    // EQUIPOS (ID + BÚSQUEDA POR DESCRIPCIÓN)
+    // EQUIPOS (CÓDIGO + BÚSQUEDA POR DESCRIPCIÓN)
     // ==========================================
     const getFilteredEquipments = (query: string) => {
         const normalized = normalizeText(query);
@@ -552,7 +579,7 @@ export default function ApuForm() {
     };
 
     const addEquipment = () => {
-        setEquipments([...equipments, { equipmentId: '', description: '', baseValue: '', depreciation: '', quantity: '', isNew: false }]);
+        setEquipments([...equipments, { equipmentId: '', equipmentCode: '', description: '', baseValue: '', depreciation: '', quantity: '', isNew: false }]);
         focusElement(`input-equipment-id-${equipments.length}`);
     };
     const removeEquipment = (index: number) => {
@@ -566,11 +593,17 @@ export default function ApuForm() {
         newEqs[index] = { ...newEqs[index], [field]: value };
         setEquipments(newEqs);
     };
+    const updateEquipmentCode = (index: number, value: string) => {
+        const newEqs = [...equipments];
+        newEqs[index] = { ...newEqs[index], equipmentCode: value, equipmentId: '' };
+        setEquipments(newEqs);
+    };
     const selectEquipment = (index: number, found: Equipment) => {
         const newEqs = [...equipments];
         newEqs[index] = {
             ...newEqs[index],
             equipmentId: found.id,
+            equipmentCode: found.code,
             description: found.description,
             baseValue: found.baseValue,
             depreciation: found.depreciationFactor,
@@ -582,10 +615,10 @@ export default function ApuForm() {
             focusElement(`input-equipment-qty-${index}`);
         }
     };
-    const handleEquipmentAutoFill = (index: number, idToSearch: string) => {
-        const trimmed = idToSearch.trim();
+    const handleEquipmentAutoFill = (index: number, codeToSearch: string) => {
+        const trimmed = codeToSearch.trim();
         if (!trimmed) return;
-        const found = catalogEquipments.find(e => e.id.toLowerCase() === trimmed.toLowerCase());
+        const found = catalogEquipments.find(e => e.code.toLowerCase() === trimmed.toLowerCase());
         if (found) {
             selectEquipment(index, found);
         } else {
@@ -596,6 +629,7 @@ export default function ApuForm() {
             );
             newEqs[index] = {
                 ...current,
+                equipmentId: '',
                 description: descBelongsToExisting ? '' : current.description,
                 baseValue: descBelongsToExisting ? '' : current.baseValue,
                 depreciation: descBelongsToExisting ? '' : current.depreciation,
@@ -614,7 +648,7 @@ export default function ApuForm() {
         if (current.isNew) {
             newEqs[index] = { ...current, description: value };
         } else {
-            newEqs[index] = { ...current, equipmentId: '', description: value, baseValue: '', depreciation: '', isNew: false };
+            newEqs[index] = { ...current, equipmentId: '', equipmentCode: '', description: value, baseValue: '', depreciation: '', isNew: false };
         }
         setEquipments(newEqs);
         setActiveDropdown(value.trim().length > 0 ? { type: 'equipment', index } : null);
@@ -656,7 +690,7 @@ export default function ApuForm() {
     };
 
     // ==========================================
-    // MANO DE OBRA (ID + BÚSQUEDA POR DESCRIPCIÓN)
+    // MANO DE OBRA (CÓDIGO + BÚSQUEDA POR DESCRIPCIÓN)
     // ==========================================
     const getFilteredLabors = (query: string) => {
         const normalized = normalizeText(query);
@@ -669,7 +703,7 @@ export default function ApuForm() {
     };
 
     const addLabor = () => {
-        setLabors([...labors, { laborId: '', description: '', dailyWage: '', dotation: '', isNew: false }]);
+        setLabors([...labors, { laborId: '', laborCode: '', description: '', dailyWage: '', dotation: '', isNew: false }]);
         focusElement(`input-labor-id-${labors.length}`);
     };
     const removeLabor = (index: number) => {
@@ -683,11 +717,17 @@ export default function ApuForm() {
         newLabs[index] = { ...newLabs[index], [field]: value };
         setLabors(newLabs);
     };
+    const updateLaborCode = (index: number, value: string) => {
+        const newLabs = [...labors];
+        newLabs[index] = { ...newLabs[index], laborCode: value, laborId: '' };
+        setLabors(newLabs);
+    };
     const selectLabor = (index: number, found: Labor) => {
         const newLabs = [...labors];
         newLabs[index] = {
             ...newLabs[index],
             laborId: found.id,
+            laborCode: found.code,
             description: found.description,
             dailyWage: found.baseDailyWage,
             isNew: false,
@@ -698,10 +738,10 @@ export default function ApuForm() {
             focusElement(`input-labor-qty-${index}`);
         }
     };
-    const handleLaborAutoFill = (index: number, idToSearch: string) => {
-        const trimmed = idToSearch.trim();
+    const handleLaborAutoFill = (index: number, codeToSearch: string) => {
+        const trimmed = codeToSearch.trim();
         if (!trimmed) return;
-        const found = catalogLabors.find(l => l.id.toLowerCase() === trimmed.toLowerCase());
+        const found = catalogLabors.find(l => l.code.toLowerCase() === trimmed.toLowerCase());
         if (found) {
             selectLabor(index, found);
         } else {
@@ -712,6 +752,7 @@ export default function ApuForm() {
             );
             newLabs[index] = {
                 ...current,
+                laborId: '',
                 description: descBelongsToExisting ? '' : current.description,
                 dailyWage: descBelongsToExisting ? '' : current.dailyWage,
                 isNew: true,
@@ -729,7 +770,7 @@ export default function ApuForm() {
         if (current.isNew) {
             newLabs[index] = { ...current, description: value };
         } else {
-            newLabs[index] = { ...current, laborId: '', description: value, dailyWage: '', isNew: false };
+            newLabs[index] = { ...current, laborId: '', laborCode: '', description: value, dailyWage: '', isNew: false };
         }
         setLabors(newLabs);
         setActiveDropdown(value.trim().length > 0 ? { type: 'labor', index } : null);
@@ -788,27 +829,27 @@ export default function ApuForm() {
     };
 
     const handleSubmit = async () => {
-        if (materials.some(m => !String(m.materialId || '').trim())) {
-            alert('Hay un material sin ID. Selecciona uno del listado o ingresa un ID para crearlo nuevo.');
+        if (materials.some(m => !String(m.materialCode || '').trim())) {
+            alert('Hay un material sin código. Selecciona uno del listado o ingresa un código para crearlo nuevo.');
             return;
         }
-        if (equipments.some(e => !String(e.equipmentId || '').trim())) {
-            alert('Hay un equipo sin ID. Selecciona uno del listado o ingresa un ID para crearlo nuevo.');
+        if (equipments.some(e => !String(e.equipmentCode || '').trim())) {
+            alert('Hay un equipo sin código. Selecciona uno del listado o ingresa un código para crearlo nuevo.');
             return;
         }
-        if (labors.some(l => !String(l.laborId || '').trim())) {
-            alert('Hay un cargo de mano de obra sin ID. Selecciona uno del listado o ingresa un ID para crearlo nuevo.');
+        if (labors.some(l => !String(l.laborCode || '').trim())) {
+            alert('Hay un cargo de mano de obra sin código. Selecciona uno del listado o ingresa un código para crearlo nuevo.');
             return;
         }
         for (const eq of equipments) {
             if (eq.isNew) {
                 const dep = parseFloat(String(eq.depreciation));
                 if (Number.isNaN(dep) || dep === 0) {
-                    alert(`El factor de depreciación del equipo "${eq.equipmentId || eq.description}" no puede ser 0.`);
+                    alert(`El factor de depreciación del equipo "${eq.equipmentCode || eq.description}" no puede ser 0.`);
                     return;
                 }
                 if (dep < 0) {
-                    alert(`El factor de depreciación del equipo "${eq.equipmentId || eq.description}" debe ser mayor que 0.`);
+                    alert(`El factor de depreciación del equipo "${eq.equipmentCode || eq.description}" debe ser mayor que 0.`);
                     return;
                 }
             }
@@ -817,21 +858,21 @@ export default function ApuForm() {
         for (const mat of materials) {
             const match = getMaterialCatalogMatch(mat);
             if (match && !isItemCompatibleWithMotorType(match.paraTipoM, processMotorType)) {
-                alert(`El material "${match.id} - ${match.description}" no corresponde a obras de motor ${formatMotorType(processMotorType)} (solo aplica para: ${formatParaTipoMLabels(match.paraTipoM)}).`);
+                alert(`El material "${match.code} - ${match.description}" no corresponde a obras de motor ${formatMotorType(processMotorType)} (solo aplica para: ${formatParaTipoMLabels(match.paraTipoM)}).`);
                 return;
             }
         }
         for (const eq of equipments) {
             const match = getEquipmentCatalogMatch(eq);
             if (match && !isItemCompatibleWithMotorType(match.paraTipoM, processMotorType)) {
-                alert(`El equipo "${match.id} - ${match.description}" no corresponde a obras de motor ${formatMotorType(processMotorType)} (solo aplica para: ${formatParaTipoMLabels(match.paraTipoM)}).`);
+                alert(`El equipo "${match.code} - ${match.description}" no corresponde a obras de motor ${formatMotorType(processMotorType)} (solo aplica para: ${formatParaTipoMLabels(match.paraTipoM)}).`);
                 return;
             }
         }
         for (const lab of labors) {
             const match = getLaborCatalogMatch(lab);
             if (match && !isItemCompatibleWithMotorType(match.paraTipoM, processMotorType)) {
-                alert(`El cargo "${match.id} - ${match.description}" no corresponde a obras de motor ${formatMotorType(processMotorType)} (solo aplica para: ${formatParaTipoMLabels(match.paraTipoM)}).`);
+                alert(`El cargo "${match.code} - ${match.description}" no corresponde a obras de motor ${formatMotorType(processMotorType)} (solo aplica para: ${formatParaTipoMLabels(match.paraTipoM)}).`);
                 return;
             }
         }
@@ -839,45 +880,96 @@ export default function ApuForm() {
         try {
             setIsSaving(true);
 
-            // 1. Crear Materiales nuevos al vuelo
+            // 1. Resolver/Crear Materiales nuevos al vuelo y obtener sus UUIDs
+            const createdMaterialsByCode = new Map<string, Material>();
+            const resolvedMaterialIds: string[] = [];
             for (const mat of materials) {
-                if (mat.isNew) {
-                    await catalogService.createMaterial({
-                        id: mat.materialId.trim(),
+                const code = String(mat.materialCode || '').trim();
+                const key = code.toLowerCase();
+                const existing =
+                    createdMaterialsByCode.get(key) ||
+                    catalogMaterials.find((m) => m.code.toLowerCase() === key);
+
+                if (existing) {
+                    resolvedMaterialIds.push(existing.id);
+                } else if (mat.isNew || !mat.materialId) {
+                    const created = await catalogService.createMaterial({
+                        code,
                         description: mat.description.trim(),
                         unit: mat.unit.trim(),
                         baseCost: parseFloat(mat.price),
                         paraTipoM: ALL_MOTOR_TYPES_VALUE,
                     });
+                    createdMaterialsByCode.set(key, created);
+                    resolvedMaterialIds.push(created.id);
+                } else {
+                    resolvedMaterialIds.push(mat.materialId);
                 }
             }
+            if (createdMaterialsByCode.size > 0) {
+                setCatalogMaterials((prev) => [...prev, ...createdMaterialsByCode.values()]);
+            }
 
-            // 2. Crear Equipos nuevos al vuelo
+            // 2. Resolver/Crear Equipos nuevos al vuelo y obtener sus UUIDs
+            const createdEquipmentsByCode = new Map<string, Equipment>();
+            const resolvedEquipmentIds: string[] = [];
             for (const eq of equipments) {
-                if (eq.isNew) {
-                    await catalogService.createEquipment({
-                        id: eq.equipmentId.trim(),
+                const code = String(eq.equipmentCode || '').trim();
+                const key = code.toLowerCase();
+                const existing =
+                    createdEquipmentsByCode.get(key) ||
+                    catalogEquipments.find((e) => e.code.toLowerCase() === key);
+
+                if (existing) {
+                    resolvedEquipmentIds.push(existing.id);
+                } else if (eq.isNew || !eq.equipmentId) {
+                    const created = await catalogService.createEquipment({
+                        code,
                         description: eq.description.trim(),
                         baseValue: parseFloat(eq.baseValue),
                         depreciationFactor: parseFloat(eq.depreciation),
                         paraTipoM: ALL_MOTOR_TYPES_VALUE,
                     });
+                    createdEquipmentsByCode.set(key, created);
+                    resolvedEquipmentIds.push(created.id);
+                } else {
+                    resolvedEquipmentIds.push(eq.equipmentId);
                 }
             }
+            if (createdEquipmentsByCode.size > 0) {
+                setCatalogEquipments((prev) => [...prev, ...createdEquipmentsByCode.values()]);
+            }
 
-            // 3. Crear Cargos nuevos al vuelo
+            // 3. Resolver/Crear Cargos nuevos al vuelo y obtener sus UUIDs
+            const createdLaborsByCode = new Map<string, Labor>();
+            const resolvedLaborIds: string[] = [];
             for (const lab of labors) {
-                if (lab.isNew) {
-                    await catalogService.createLabor({
-                        id: lab.laborId.trim(),
+                const code = String(lab.laborCode || '').trim();
+                const key = code.toLowerCase();
+                const existing =
+                    createdLaborsByCode.get(key) ||
+                    catalogLabors.find((l) => l.code.toLowerCase() === key);
+
+                if (existing) {
+                    resolvedLaborIds.push(existing.id);
+                } else if (lab.isNew || !lab.laborId) {
+                    const created = await catalogService.createLabor({
+                        code,
                         description: lab.description.trim(),
                         baseDailyWage: parseFloat(lab.dailyWage),
                         paraTipoM: ALL_MOTOR_TYPES_VALUE,
                     });
+                    createdLaborsByCode.set(key, created);
+                    resolvedLaborIds.push(created.id);
+                } else {
+                    resolvedLaborIds.push(lab.laborId);
                 }
             }
+            if (createdLaborsByCode.size > 0) {
+                setCatalogLabors((prev) => [...prev, ...createdLaborsByCode.values()]);
+            }
 
-            // 4. Estructurar ServiceRequestDTO
+            // 4. Estructurar ServiceRequestDTO con UUIDs
             const serviceDTO = {
                 description: serviceData.description,
                 itemQuantity: parseFloat(serviceData.itemQuantity.toString()),
@@ -885,20 +977,20 @@ export default function ApuForm() {
                 socialLawsPercentage: parseFloat(serviceData.socialLawsPercentage.toString()),
                 adminPercentage: parseFloat(serviceData.adminPercentage.toString()),
                 utilityContingencyPercentage: parseFloat(serviceData.utilityContingencyPercentage.toString()),
-                materials: materials.map(m => ({ materialId: m.materialId.trim(), quantity: parseFloat(m.quantity) })),
-                equipments: equipments.map(e => ({ equipmentId: e.equipmentId.trim(), quantity: parseFloat(e.quantity) })),
-                labors: labors.map(l => ({ laborId: l.laborId.trim(), dotation: parseFloat(l.dotation) })),
+                materials: materials.map((m, idx) => ({ materialId: resolvedMaterialIds[idx], quantity: parseFloat(m.quantity) })),
+                equipments: equipments.map((e, idx) => ({ equipmentId: resolvedEquipmentIds[idx], quantity: parseFloat(e.quantity) })),
+                labors: labors.map((l, idx) => ({ laborId: resolvedLaborIds[idx], dotation: parseFloat(l.dotation) })),
             };
 
             // 5. Enviar al Backend
             if (isEditing && editServiceId) {
-                await apuService.updateService(editServiceId, serviceDTO);
-                alert(`Servicio ${editServiceId} actualizado correctamente.`);
-                navigate(`/apus/servicio/detalle?serviceId=${encodeURIComponent(editServiceId)}`);
+                const updated = await apuService.updateService(editServiceId, serviceDTO);
+                alert(`Servicio ${updated.code} actualizado correctamente.`);
+                navigate(`/apus/servicio/detalle?serviceId=${encodeURIComponent(updated.id)}`);
             } else if (parentProcess) {
-                const created = await apuService.createService(parentProcess.serviceRequest, serviceDTO);
-                alert(`Servicio ${created.id} generado y guardado exitosamente.`);
-                navigate(`/apus/detalle?serviceRequest=${encodeURIComponent(parentProcess.serviceRequest)}`);
+                const created = await apuService.createService(parentProcess.id, serviceDTO);
+                alert(`Servicio ${created.code} generado y guardado exitosamente.`);
+                navigate(`/apus/detalle?id=${encodeURIComponent(parentProcess.id)}`);
             }
         } catch (error: any) {
             alert(`Error al ${isEditing ? 'actualizar' : 'crear'} servicio: ` + (error.response?.data?.message || 'Revisa los campos'));
@@ -909,7 +1001,7 @@ export default function ApuForm() {
 
     const goBack = () => {
         if (parentProcess) {
-            navigate(`/apus/detalle?serviceRequest=${encodeURIComponent(parentProcess.serviceRequest)}`);
+            navigate(`/apus/detalle?id=${encodeURIComponent(parentProcess.id)}`);
         } else {
             navigate('/apus');
         }
@@ -920,12 +1012,14 @@ export default function ApuForm() {
             <div className="flex flex-col lg:flex-row lg:justify-between lg:items-start gap-3 mb-6 border-b border-base-300 pb-4">
                 <div className="min-w-0">
                     <h1 className="text-xl sm:text-2xl font-bold break-words">
-                        {isEditing ? `Editar Servicio (${editServiceId})` : 'Agregar Nuevo Servicio (APU)'}
+                        {isEditing
+                            ? `Editar Servicio${editingServiceCode ? ` (${editingServiceCode})` : ''}`
+                            : 'Agregar Nuevo Servicio (APU)'}
                     </h1>
                     {parentProcess && (
                         <p className="text-sm text-base-content/70 mt-1 flex flex-wrap items-center gap-2">
                             <span className="break-words">
-                                Obra: <strong className="text-base-content">{parentProcess.serviceRequest}</strong> — {parentProcess.mainProcess} ({parentProcess.company?.name})
+                                Obra: <strong className="text-base-content">{parentProcess.code}</strong> — {parentProcess.mainProcess} ({parentProcess.company?.name})
                             </span>
                             {processMotorType && (
                                 <span className="badge badge-info badge-outline badge-sm font-medium shrink-0">
@@ -1001,15 +1095,15 @@ export default function ApuForm() {
                             className={`btn btn-sm whitespace-nowrap w-48 ${selectedIdInput?.type === 'mat' ? 'btn-warning' : 'btn-disabled'}`}
                             title={
                                 selectedIdInput?.type === 'mat'
-                                    ? 'Seleccionar codificación existente para el campo ID seleccionado'
-                                    : 'Selecciona un campo de ID de material para habilitar'
+                                    ? 'Seleccionar codificación existente para el campo Código seleccionado'
+                                    : 'Selecciona un campo de código de material para habilitar'
                             }
                         >
                             Usar codificación
                         </button>
                     </div>
                     <div className="hidden lg:grid grid-cols-[120px_minmax(150px,1fr)_80px_100px_100px_40px] gap-3 px-1 mb-2 text-sm font-semibold text-base-content/70">
-                        <div>ID</div><div>Descripción</div><div>Unidad</div><div>Precio</div><div>Cantidad</div><div></div>
+                        <div>Código</div><div>Descripción</div><div>Unidad</div><div>Precio</div><div>Cantidad</div><div></div>
                     </div>
                     {materials.map((mat, index) => {
                         const isOpen = activeDropdown?.type === 'material' && activeDropdown.index === index;
@@ -1029,17 +1123,17 @@ export default function ApuForm() {
                                             : 'max-lg:bg-base-100 max-lg:border max-lg:border-base-300'
                                 }`}>
                                     <div className="col-span-2 sm:col-span-2 lg:col-span-1">
-                                        <span className="lg:hidden text-[11px] font-semibold text-base-content/70 mb-1 block">ID</span>
+                                        <span className="lg:hidden text-[11px] font-semibold text-base-content/70 mb-1 block">Código</span>
                                         <input
                                             id={`input-material-id-${index}`}
                                             type="text"
                                             className={`input input-sm input-bordered w-full ${
                                                 isIncompatible
                                                     ? incompatibleInputClass
-                                                    : `${isIdSelected ? 'border-warning ring-1 ring-warning' : ''} ${getListHighlight(originalMaterials, index, 'materialId', mat.materialId)}`
+                                                    : `${isIdSelected ? 'border-warning ring-1 ring-warning' : ''} ${getListHighlight(originalMaterials, index, 'materialCode', mat.materialCode)}`
                                             }`}
-                                            value={mat.materialId}
-                                            onChange={(e) => updateMaterial(index, 'materialId', e.target.value)}
+                                            value={mat.materialCode}
+                                            onChange={(e) => updateMaterialCode(index, e.target.value)}
                                             onFocus={() => setSelectedIdInput({ type: 'mat', index })}
                                             onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); handleMaterialAutoFill(index, e.currentTarget.value); } }}
                                             onBlur={(e) => {
@@ -1049,7 +1143,7 @@ export default function ApuForm() {
                                                 if (activeModalRef.current) return;
                                                 handleMaterialAutoFill(index, e.target.value);
                                             }}
-                                            placeholder="ID"
+                                            placeholder="Código"
                                         />
                                     </div>
                                     <div className="relative col-span-2 sm:col-span-4 lg:col-span-1">
@@ -1065,7 +1159,7 @@ export default function ApuForm() {
                                             value={mat.description}
                                             onChange={(e) => handleMaterialDescChange(index, e.target.value)}
                                             onFocus={() => {
-                                                if ((mat.description || '').trim().length > 0 && !mat.materialId) {
+                                                if ((mat.description || '').trim().length > 0 && !mat.materialCode) {
                                                     setActiveDropdown({ type: 'material', index });
                                                 }
                                             }}
@@ -1089,7 +1183,7 @@ export default function ApuForm() {
                                                                 <span className="font-medium truncate">{item.description}</span>
                                                                 <span className="flex items-center gap-1 shrink-0">
                                                                     <span className="text-xs opacity-70">${item.baseCost.toFixed(2)}/{item.unit}</span>
-                                                                    <span className="badge badge-ghost badge-xs font-mono">{item.id}</span>
+                                                                    <span className="badge badge-ghost badge-xs font-mono">{item.code}</span>
                                                                 </span>
                                                             </button>
                                                         </li>
@@ -1098,7 +1192,7 @@ export default function ApuForm() {
                                                     <li className="disabled">
                                                         <span className="text-xs text-base-content/60 py-2">
                                                             No hay materiales{processMotorType ? ` para motor ${formatMotorType(processMotorType)}` : ''} que empiecen por &ldquo;{(mat.description || '').trim()}&rdquo;
-                                                            {!mat.isNew && ' — ingresa un ID para crearlo nuevo.'}
+                                                            {!mat.isNew && ' — ingresa un código para crearlo nuevo.'}
                                                         </span>
                                                     </li>
                                                 )}
@@ -1148,15 +1242,15 @@ export default function ApuForm() {
                             className={`btn btn-sm whitespace-nowrap w-48 ${selectedIdInput?.type === 'equ' ? 'btn-warning' : 'btn-disabled'}`}
                             title={
                                 selectedIdInput?.type === 'equ'
-                                    ? 'Seleccionar codificación existente para el campo ID seleccionado'
-                                    : 'Selecciona un campo de ID de equipo para habilitar'
+                                    ? 'Seleccionar codificación existente para el campo Código seleccionado'
+                                    : 'Selecciona un campo de código de equipo para habilitar'
                             }
                         >
                             Usar codificación
                         </button>
                     </div>
                     <div className="hidden lg:grid grid-cols-[120px_minmax(150px,1fr)_100px_120px_100px_40px] gap-3 px-1 mb-2 text-sm font-semibold text-base-content/70">
-                        <div>ID</div><div>Descripción</div><div>Precio Inicial</div><div>Factor Deprec.</div><div>Cantidad</div><div></div>
+                        <div>Código</div><div>Descripción</div><div>Precio Inicial</div><div>Factor Deprec.</div><div>Cantidad</div><div></div>
                     </div>
                     {equipments.map((eq, index) => {
                         const isOpen = activeDropdown?.type === 'equipment' && activeDropdown.index === index;
@@ -1176,17 +1270,17 @@ export default function ApuForm() {
                                             : 'max-lg:bg-base-100 max-lg:border max-lg:border-base-300'
                                 }`}>
                                     <div className="col-span-2 sm:col-span-2 lg:col-span-1">
-                                        <span className="lg:hidden text-[11px] font-semibold text-base-content/70 mb-1 block">ID</span>
+                                        <span className="lg:hidden text-[11px] font-semibold text-base-content/70 mb-1 block">Código</span>
                                         <input
                                             id={`input-equipment-id-${index}`}
                                             type="text"
                                             className={`input input-sm input-bordered w-full ${
                                                 isIncompatible
                                                     ? incompatibleInputClass
-                                                    : `${isIdSelected ? 'border-warning ring-1 ring-warning' : ''} ${getListHighlight(originalEquipments, index, 'equipmentId', eq.equipmentId)}`
+                                                    : `${isIdSelected ? 'border-warning ring-1 ring-warning' : ''} ${getListHighlight(originalEquipments, index, 'equipmentCode', eq.equipmentCode)}`
                                             }`}
-                                            value={eq.equipmentId}
-                                            onChange={(e) => updateEquipment(index, 'equipmentId', e.target.value)}
+                                            value={eq.equipmentCode}
+                                            onChange={(e) => updateEquipmentCode(index, e.target.value)}
                                             onFocus={() => setSelectedIdInput({ type: 'equ', index })}
                                             onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); handleEquipmentAutoFill(index, e.currentTarget.value); } }}
                                             onBlur={(e) => {
@@ -1196,7 +1290,7 @@ export default function ApuForm() {
                                                 if (activeModalRef.current) return;
                                                 handleEquipmentAutoFill(index, e.target.value);
                                             }}
-                                            placeholder="ID"
+                                            placeholder="Código"
                                         />
                                     </div>
                                     <div className="relative col-span-2 sm:col-span-4 lg:col-span-1">
@@ -1212,7 +1306,7 @@ export default function ApuForm() {
                                             value={eq.description}
                                             onChange={(e) => handleEquipmentDescChange(index, e.target.value)}
                                             onFocus={() => {
-                                                if ((eq.description || '').trim().length > 0 && !eq.equipmentId) {
+                                                if ((eq.description || '').trim().length > 0 && !eq.equipmentCode) {
                                                     setActiveDropdown({ type: 'equipment', index });
                                                 }
                                             }}
@@ -1236,7 +1330,7 @@ export default function ApuForm() {
                                                                 <span className="font-medium truncate">{item.description}</span>
                                                                 <span className="flex items-center gap-1 shrink-0">
                                                                     <span className="text-xs opacity-70">${item.baseValue.toFixed(2)}</span>
-                                                                    <span className="badge badge-ghost badge-xs font-mono">{item.id}</span>
+                                                                    <span className="badge badge-ghost badge-xs font-mono">{item.code}</span>
                                                                 </span>
                                                             </button>
                                                         </li>
@@ -1245,7 +1339,7 @@ export default function ApuForm() {
                                                     <li className="disabled">
                                                         <span className="text-xs text-base-content/60 py-2">
                                                             No hay equipos{processMotorType ? ` para motor ${formatMotorType(processMotorType)}` : ''} que empiecen por &ldquo;{(eq.description || '').trim()}&rdquo;
-                                                            {!eq.isNew && ' — ingresa un ID para crearlo nuevo.'}
+                                                            {!eq.isNew && ' — ingresa un código para crearlo nuevo.'}
                                                         </span>
                                                     </li>
                                                 )}
@@ -1295,15 +1389,15 @@ export default function ApuForm() {
                             className={`btn btn-sm whitespace-nowrap w-48 ${selectedIdInput?.type === 'mdo' ? 'btn-warning' : 'btn-disabled'}`}
                             title={
                                 selectedIdInput?.type === 'mdo'
-                                    ? 'Seleccionar codificación existente para el campo ID seleccionado'
-                                    : 'Selecciona un campo de ID de mano de obra para habilitar'
+                                    ? 'Seleccionar codificación existente para el campo Código seleccionado'
+                                    : 'Selecciona un campo de código de mano de obra para habilitar'
                             }
                         >
                             Usar codificación
                         </button>
                     </div>
                     <div className="hidden lg:grid grid-cols-[120px_minmax(150px,1fr)_120px_120px_40px] gap-3 px-1 mb-2 text-sm font-semibold text-base-content/70">
-                        <div>ID</div><div>Descripción</div><div>Salario diario</div><div>Dotación</div><div></div>
+                        <div>Código</div><div>Descripción</div><div>Salario diario</div><div>Dotación</div><div></div>
                     </div>
                     {labors.map((lab, index) => {
                         const isOpen = activeDropdown?.type === 'labor' && activeDropdown.index === index;
@@ -1323,17 +1417,17 @@ export default function ApuForm() {
                                             : 'max-lg:bg-base-100 max-lg:border max-lg:border-base-300'
                                 }`}>
                                     <div className="col-span-2 sm:col-span-2 lg:col-span-1">
-                                        <span className="lg:hidden text-[11px] font-semibold text-base-content/70 mb-1 block">ID</span>
+                                        <span className="lg:hidden text-[11px] font-semibold text-base-content/70 mb-1 block">Código</span>
                                         <input
                                             id={`input-labor-id-${index}`}
                                             type="text"
                                             className={`input input-sm input-bordered w-full ${
                                                 isIncompatible
                                                     ? incompatibleInputClass
-                                                    : `${isIdSelected ? 'border-warning ring-1 ring-warning' : ''} ${getListHighlight(originalLabors, index, 'laborId', lab.laborId)}`
+                                                    : `${isIdSelected ? 'border-warning ring-1 ring-warning' : ''} ${getListHighlight(originalLabors, index, 'laborCode', lab.laborCode)}`
                                             }`}
-                                            value={lab.laborId}
-                                            onChange={(e) => updateLabor(index, 'laborId', e.target.value)}
+                                            value={lab.laborCode}
+                                            onChange={(e) => updateLaborCode(index, e.target.value)}
                                             onFocus={() => setSelectedIdInput({ type: 'mdo', index })}
                                             onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); handleLaborAutoFill(index, e.currentTarget.value); } }}
                                             onBlur={(e) => {
@@ -1343,7 +1437,7 @@ export default function ApuForm() {
                                                 if (activeModalRef.current) return;
                                                 handleLaborAutoFill(index, e.target.value);
                                             }}
-                                            placeholder="ID"
+                                            placeholder="Código"
                                         />
                                     </div>
                                     <div className="relative col-span-2 sm:col-span-4 lg:col-span-1">
@@ -1359,7 +1453,7 @@ export default function ApuForm() {
                                             value={lab.description}
                                             onChange={(e) => handleLaborDescChange(index, e.target.value)}
                                             onFocus={() => {
-                                                if ((lab.description || '').trim().length > 0 && !lab.laborId) {
+                                                if ((lab.description || '').trim().length > 0 && !lab.laborCode) {
                                                     setActiveDropdown({ type: 'labor', index });
                                                 }
                                             }}
@@ -1383,7 +1477,7 @@ export default function ApuForm() {
                                                                 <span className="font-medium truncate">{item.description}</span>
                                                                 <span className="flex items-center gap-1 shrink-0">
                                                                     <span className="text-xs opacity-70">${item.baseDailyWage.toFixed(2)}/día</span>
-                                                                    <span className="badge badge-ghost badge-xs font-mono">{item.id}</span>
+                                                                    <span className="badge badge-ghost badge-xs font-mono">{item.code}</span>
                                                                 </span>
                                                             </button>
                                                         </li>
@@ -1392,7 +1486,7 @@ export default function ApuForm() {
                                                     <li className="disabled">
                                                         <span className="text-xs text-base-content/60 py-2">
                                                             No hay cargos{processMotorType ? ` para motor ${formatMotorType(processMotorType)}` : ''} que empiecen por &ldquo;{(lab.description || '').trim()}&rdquo;
-                                                            {!lab.isNew && ' — ingresa un ID para crearlo nuevo.'}
+                                                            {!lab.isNew && ' — ingresa un código para crearlo nuevo.'}
                                                         </span>
                                                     </li>
                                                 )}

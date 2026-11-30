@@ -22,9 +22,16 @@ export const apuService = {
         return response.data;
     },
 
-    getProcessByServiceRequest: async (serviceRequest: string): Promise<ProcessResponseDTO> => {
-        const response = await api.get<ProcessResponseDTO>('/apus/porOrden', {
-            params: { serviceRequest },
+    getProcessById: async (id: string): Promise<ProcessResponseDTO> => {
+        const response = await api.get<ProcessResponseDTO>('/apus/porId', {
+            params: { id },
+        });
+        return response.data;
+    },
+
+    getProcessByCode: async (code: string): Promise<ProcessResponseDTO> => {
+        const response = await api.get<ProcessResponseDTO>('/apus/porCodigo', {
+            params: { code },
         });
         return response.data;
     },
@@ -34,25 +41,25 @@ export const apuService = {
         return response.data;
     },
 
-    updateProcess: async (serviceRequest: string, processDTO: ProcessRequestDTO): Promise<Process> => {
+    updateProcess: async (id: string, processDTO: ProcessRequestDTO): Promise<Process> => {
         const response = await api.put<Process>('/apus', processDTO, {
-            params: { serviceRequest },
+            params: { id },
         });
         return response.data;
     },
 
-    deleteProcess: async (serviceRequest: string): Promise<void> => {
+    deleteProcess: async (id: string): Promise<void> => {
         await api.delete('/apus', {
-            params: { serviceRequest },
+            params: { id },
         });
     },
 
     // ==========================================
     // SERVICIOS (APUs INDIVIDUALES DE UNA OBRA)
     // ==========================================
-    getServicesByProcess: async (serviceRequest: string): Promise<ProcessService[]> => {
+    getServicesByProcess: async (processId: string): Promise<ProcessService[]> => {
         const response = await api.get<ProcessService[]>('/apus/servicios', {
-            params: { serviceRequest },
+            params: { processId },
         });
         return response.data;
     },
@@ -64,9 +71,9 @@ export const apuService = {
         return response.data;
     },
 
-    createService: async (serviceRequest: string, serviceDTO: ServiceRequestDTO): Promise<ProcessService> => {
+    createService: async (processId: string, serviceDTO: ServiceRequestDTO): Promise<ProcessService> => {
         const response = await api.post<ProcessService>('/apus/servicios', serviceDTO, {
-            params: { serviceRequest },
+            params: { processId },
         });
         return response.data;
     },

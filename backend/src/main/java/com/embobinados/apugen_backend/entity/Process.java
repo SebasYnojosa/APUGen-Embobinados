@@ -17,8 +17,11 @@ import java.util.List;
 @AllArgsConstructor
 public class Process extends AuditableEntity {
     @Id
-    @Column(name = "service_request", length = 20)
-    private String serviceRequest; // ID Manual (Solicitud de Servicio / Obra)
+    @GeneratedValue(strategy = GenerationType.UUID)
+    private String id;
+
+    @Column(name = "code", nullable = false, unique = true, length = 20)
+    private String code; // Código único de la Solicitud de Servicio / Obra
 
     @ManyToOne
     @JoinColumn(name = "company_id", nullable = false)
