@@ -240,7 +240,7 @@ export interface ServiceResponseDTO {
 // ==========================================
 // AUTENTICACIÓN Y USUARIOS
 // ==========================================
-export type UserRole = 'ADMIN' | 'USER';
+export type UserRole = 'ADMIN' | 'USER' | 'CATALOG_EDITOR';
 
 export interface AuthUser {
     id: string;

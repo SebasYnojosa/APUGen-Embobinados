@@ -5,9 +5,11 @@ import { formatMotorType } from '../utils/codificationUtils';
 import { formatDateTime } from '../utils/dateUtils';
 import QuickBrandButton from '../components/QuickBrandButton';
 import QuickPowerButton from '../components/QuickPowerButton';
+import { useAuth } from '../context/AuthContext';
 import type { Process } from '../types';
 
 export default function ApuList() {
+    const { canManageProcesses } = useAuth();
     const [processes, setProcesses] = useState<Process[]>([]);
     const [loading, setLoading] = useState<boolean>(true);
     const [error, setError] = useState<string | null>(null);
@@ -62,9 +64,11 @@ export default function ApuList() {
                     </p>
                 </div>
                 <div className="flex flex-wrap justify-center items-start gap-3 sm:gap-4 lg:flex-col lg:items-end lg:justify-start lg:gap-2 w-full lg:w-auto">
-                    <Link to="/apus/nuevo" className="btn btn-primary btn-sm whitespace-nowrap w-48">
-                        + Nuevo Proceso
-                    </Link>
+                    {canManageProcesses && (
+                        <Link to="/apus/nuevo" className="btn btn-primary btn-sm whitespace-nowrap w-48">
+                            + Nuevo Proceso
+                        </Link>
+                    )}
                     <QuickPowerButton
                         buttonClassName="w-48"
                         isOpen={activeQuickCreate === 'power'}
@@ -155,19 +159,23 @@ export default function ApuList() {
                                         >
                                             Ver Obra
                                         </Link>
-                                        <Link
-                                            to={`/apus/editar?id=${encodeURIComponent(proc.id)}`}
-                                            className="btn btn-xs btn-outline btn-warning whitespace-nowrap w-20"
-                                        >
-                                            Editar
-                                        </Link>
-                                        <button
-                                            type="button"
-                                            className="btn btn-xs btn-outline btn-error whitespace-nowrap w-20"
-                                            onClick={() => handleDelete(proc)}
-                                        >
-                                            Eliminar
-                                        </button>
+                                        {canManageProcesses && (
+                                            <>
+                                                <Link
+                                                    to={`/apus/editar?id=${encodeURIComponent(proc.id)}`}
+                                                    className="btn btn-xs btn-outline btn-warning whitespace-nowrap w-20"
+                                                >
+                                                    Editar
+                                                </Link>
+                                                <button
+                                                    type="button"
+                                                    className="btn btn-xs btn-outline btn-error whitespace-nowrap w-20"
+                                                    onClick={() => handleDelete(proc)}
+                                                >
+                                                    Eliminar
+                                                </button>
+                                            </>
+                                        )}
                                     </div>
                                 </div>
                             </article>
@@ -227,19 +235,23 @@ export default function ApuList() {
                                             >
                                                 Ver Obra
                                             </Link>
-                                            <Link
-                                                to={`/apus/editar?id=${encodeURIComponent(proc.id)}`}
-                                                className="btn btn-xs btn-outline btn-warning whitespace-nowrap w-[4.5rem] px-1.5"
-                                            >
-                                                Editar
-                                            </Link>
-                                            <button
-                                                type="button"
-                                                className="btn btn-xs btn-outline btn-error whitespace-nowrap w-[4.5rem] px-1.5"
-                                                onClick={() => handleDelete(proc)}
-                                            >
-                                                Eliminar
-                                            </button>
+                                            {canManageProcesses && (
+                                                <>
+                                                    <Link
+                                                        to={`/apus/editar?id=${encodeURIComponent(proc.id)}`}
+                                                        className="btn btn-xs btn-outline btn-warning whitespace-nowrap w-[4.5rem] px-1.5"
+                                                    >
+                                                        Editar
+                                                    </Link>
+                                                    <button
+                                                        type="button"
+                                                        className="btn btn-xs btn-outline btn-error whitespace-nowrap w-[4.5rem] px-1.5"
+                                                        onClick={() => handleDelete(proc)}
+                                                    >
+                                                        Eliminar
+                                                    </button>
+                                                </>
+                                            )}
                                         </div>
                                     </td>
                                 </tr>

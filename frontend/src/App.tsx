@@ -14,14 +14,23 @@ import LoginPage from './pages/LoginPage';
 import UserManager from './pages/UserManager';
 import ProtectedRoute from './components/ProtectedRoute';
 import AdminRoute from './components/AdminRoute';
+import ProcessEditorRoute from './components/ProcessEditorRoute';
 import ChangePasswordModal from './components/ChangePasswordModal';
 import RestoreBackupModal from './components/RestoreBackupModal';
 import ThemeToggle from './components/ThemeToggle';
 import { useAuth } from './context/AuthContext';
 import { backupService, extractBlobErrorMessage } from './services/backupService';
+import type { UserRole } from './types';
+
+const getNavbarRoleMeta = (role?: UserRole) => {
+    if (role === 'ADMIN') return { label: 'Admin', badgeClass: 'badge-primary' };
+    if (role === 'CATALOG_EDITOR') return { label: 'Catálogos', badgeClass: 'badge-secondary' };
+    return { label: 'Usuario', badgeClass: 'badge-ghost' };
+};
 
 function AuthenticatedLayout() {
     const { user, isAdmin, logout } = useAuth();
+    const roleMeta = getNavbarRoleMeta(user?.role);
     const [isCatalogOpen, setIsCatalogOpen] = useState(false);
     const [isUserMenuOpen, setIsUserMenuOpen] = useState(false);
     const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
@@ -198,12 +207,8 @@ function AuthenticatedLayout() {
                                         <span className="max-w-36 truncate">
                                             {user?.fullName || user?.username}
                                         </span>
-                                        <span
-                                            className={`badge badge-xs ${
-                                                isAdmin ? 'badge-primary' : 'badge-ghost'
-                                            }`}
-                                        >
-                                            {isAdmin ? 'Admin' : 'Usuario'}
+                                        <span className={`badge badge-xs ${roleMeta.badgeClass}`}>
+                                            {roleMeta.label}
                                         </span>
                                     </summary>
                                     <ul className="p-2 bg-base-100 rounded-box shadow-xl border border-base-200 z-50 w-56 absolute right-0 mt-2">
@@ -406,8 +411,8 @@ function AuthenticatedLayout() {
                                         Conectado como <strong>{user?.username}</strong>
                                     </p>
                                 </div>
-                                <span className={`badge badge-sm shrink-0 ${isAdmin ? 'badge-primary' : 'badge-ghost'}`}>
-                                    {isAdmin ? 'Admin' : 'Usuario'}
+                                <span className={`badge badge-sm shrink-0 ${roleMeta.badgeClass}`}>
+                                    {roleMeta.label}
                                 </span>
                             </div>
 
@@ -524,16 +529,18 @@ function App() {
                 <Route element={<AuthenticatedLayout />}>
                     <Route path="/" element={<Navigate replace to="/apus" />} />
 
-                    {/* Procesos (Obras) */}
+                    {/* Procesos (Obras) y Servicios (APUs individuales) */}
                     <Route path="/apus" element={<ApuList />} />
-                    <Route path="/apus/nuevo" element={<ProcessForm />} />
-                    <Route path="/apus/editar" element={<ProcessForm />} />
                     <Route path="/apus/detalle" element={<ProcessDetail />} />
-
-                    {/* Servicios (APUs individuales dentro de una Obra) */}
-                    <Route path="/apus/servicio/nuevo" element={<ApuForm />} />
-                    <Route path="/apus/servicio/editar" element={<ApuForm />} />
                     <Route path="/apus/servicio/detalle" element={<ApuDetail />} />
+
+                    {/* Creación y edición de Procesos y Servicios (ADMIN y USER) */}
+                    <Route element={<ProcessEditorRoute />}>
+                        <Route path="/apus/nuevo" element={<ProcessForm />} />
+                        <Route path="/apus/editar" element={<ProcessForm />} />
+                        <Route path="/apus/servicio/nuevo" element={<ApuForm />} />
+                        <Route path="/apus/servicio/editar" element={<ApuForm />} />
+                    </Route>
 
                     {/* Catálogos Maestros */}
                     <Route path="/catalogos/empresas" element={<CompanyManager />} />

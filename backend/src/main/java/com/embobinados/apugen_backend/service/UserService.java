@@ -18,7 +18,7 @@ import java.util.Set;
 @RequiredArgsConstructor
 public class UserService {
 
-    private static final Set<String> VALID_ROLES = Set.of("ADMIN", "USER");
+    private static final Set<String> VALID_ROLES = Set.of("ADMIN", "USER", "CATALOG_EDITOR");
 
     private final UserRepository userRepository;
     private final PasswordEncoder passwordEncoder;
@@ -127,7 +127,7 @@ public class UserService {
     private String normalizeAndValidateRole(String role) {
         String normalized = role == null ? "USER" : role.trim().toUpperCase();
         if (!VALID_ROLES.contains(normalized)) {
-            throw new RuntimeException("Rol inválido. Debe ser ADMIN o USER.");
+            throw new RuntimeException("Rol inválido. Debe ser ADMIN, USER o CATALOG_EDITOR.");
         }
         return normalized;
     }

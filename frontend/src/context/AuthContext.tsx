@@ -8,6 +8,8 @@ interface AuthContextValue {
     user: AuthUser | null;
     isAuthenticated: boolean;
     isAdmin: boolean;
+    isCatalogEditor: boolean;
+    canManageProcesses: boolean;
     isLoading: boolean;
     login: (credentials: LoginRequest) => Promise<AuthUser>;
     logout: () => void;
@@ -88,6 +90,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         user,
         isAuthenticated: Boolean(user),
         isAdmin: user?.role === 'ADMIN',
+        isCatalogEditor: user?.role === 'CATALOG_EDITOR',
+        canManageProcesses: user?.role === 'ADMIN' || user?.role === 'USER',
         isLoading,
         login,
         logout,

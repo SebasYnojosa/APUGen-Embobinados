@@ -29,7 +29,7 @@ public class User {
     private String fullName;
 
     @Column(nullable = false, length = 20)
-    private String role; // "ADMIN" o "USER"
+    private String role; // "ADMIN", "USER" o "CATALOG_EDITOR"
 
     @Column(nullable = false)
     private boolean active = true;

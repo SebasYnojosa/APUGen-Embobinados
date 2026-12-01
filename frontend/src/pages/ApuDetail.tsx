@@ -3,9 +3,11 @@ import { useSearchParams, useNavigate } from 'react-router-dom';
 import { apuService } from '../services/apuServices';
 import { formatMotorType } from '../utils/codificationUtils';
 import { formatDateTime } from '../utils/dateUtils';
+import { useAuth } from '../context/AuthContext';
 import type { ServiceResponseDTO } from '../types';
 
 export default function ApuDetail() {
+    const { canManageProcesses } = useAuth();
     const [searchParams] = useSearchParams();
     const serviceId = searchParams.get('serviceId');
     const navigate = useNavigate();
@@ -91,13 +93,15 @@ export default function ApuDetail() {
                     >
                         Volver a la Obra
                     </button>
-                    <button
-                        type="button"
-                        className="btn btn-warning btn-outline btn-sm whitespace-nowrap w-48"
-                        onClick={() => navigate(`/apus/servicio/editar?serviceId=${encodeURIComponent(service.id)}`)}
-                    >
-                        Editar Servicio
-                    </button>
+                    {canManageProcesses && (
+                        <button
+                            type="button"
+                            className="btn btn-warning btn-outline btn-sm whitespace-nowrap w-48"
+                            onClick={() => navigate(`/apus/servicio/editar?serviceId=${encodeURIComponent(service.id)}`)}
+                        >
+                            Editar Servicio
+                        </button>
+                    )}
                     <button type="button" className="btn btn-primary btn-sm whitespace-nowrap w-48" onClick={() => window.print()}>
                         🖨️ Imprimir / PDF
                     </button>

@@ -42,6 +42,18 @@ const formatCreatedAt = (isoDate?: string): string => {
     });
 };
 
+const getRoleLabel = (role: UserRole): string => {
+    if (role === 'ADMIN') return 'Administrador';
+    if (role === 'CATALOG_EDITOR') return 'Editor de Catálogos';
+    return 'Usuario';
+};
+
+const getRoleBadgeClass = (role: UserRole): string => {
+    if (role === 'ADMIN') return 'badge-primary';
+    if (role === 'CATALOG_EDITOR') return 'badge-secondary';
+    return 'badge-ghost';
+};
+
 export default function UserManager() {
     const { user: currentUser, updateUser } = useAuth();
 
@@ -323,11 +335,9 @@ export default function UserManager() {
                                         )}
                                     </div>
                                     <span
-                                        className={`badge badge-sm shrink-0 ${
-                                            u.role === 'ADMIN' ? 'badge-primary' : 'badge-ghost'
-                                        }`}
+                                        className={`badge badge-sm shrink-0 ${getRoleBadgeClass(u.role)}`}
                                     >
-                                        {u.role === 'ADMIN' ? 'Administrador' : 'Usuario'}
+                                        {getRoleLabel(u.role)}
                                     </span>
                                 </div>
 
@@ -436,13 +446,9 @@ export default function UserManager() {
                                         <td className="break-words">{u.fullName}</td>
                                         <td>
                                             <span
-                                                className={`badge badge-sm ${
-                                                    u.role === 'ADMIN'
-                                                        ? 'badge-primary'
-                                                        : 'badge-ghost'
-                                                }`}
+                                                className={`badge badge-sm ${getRoleBadgeClass(u.role)}`}
                                             >
-                                                {u.role === 'ADMIN' ? 'Administrador' : 'Usuario'}
+                                                {getRoleLabel(u.role)}
                                             </span>
                                         </td>
                                         <td>
@@ -583,6 +589,7 @@ export default function UserManager() {
                                     disabled={submittingUser}
                                 >
                                     <option value="USER">Usuario estándar</option>
+                                    <option value="CATALOG_EDITOR">Editor de Catálogos (solo catálogos)</option>
                                     <option value="ADMIN">Administrador</option>
                                 </select>
                             </div>

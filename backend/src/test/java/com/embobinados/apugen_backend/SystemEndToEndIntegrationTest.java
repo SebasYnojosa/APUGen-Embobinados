@@ -595,4 +595,90 @@ class SystemEndToEndIntegrationTest {
             userRepository.deleteById(tempAdmin.getId());
         }
     }
+
+    @Test
+    void catalogEditorRoleCanManageCatalogsButCannotModifyProcessesOrServices() throws Exception {
+        String suffix = UUID.randomUUID().toString().substring(0, 6).toUpperCase();
+        String adminUsername = "qa_adm_ce_" + suffix.toLowerCase();
+        String editorUsername = "qa_ce_" + suffix.toLowerCase();
+        String editorPass = "CatalogPass123!";
+        User tempAdmin = createTempAdmin(adminUsername, "AdminCe123!");
+
+        String editorUserId = null;
+        String companyId = null;
+        String materialId = null;
+        String processId = null;
+
+        try {
+            String adminToken = loginAndGetToken(adminUsername, "AdminCe123!");
+
+            // ADMIN crea usuario con rol CATALOG_EDITOR
+            String createEditorJson = mapper.createObjectNode()
+                    .put("username", editorUsername)
+                    .put("fullName", "Editor de Catálogos QA")
+                    .put("password", editorPass)
+                    .put("role", "CATALOG_EDITOR")
+                    .put("mustChangePassword", false)
+                    .toString();
+            HttpResponse<String> createResp = sendJson("POST", "/api/usuarios", adminToken, createEditorJson);
+            assertEquals(200, createResp.statusCode(), createResp.body());
+            JsonNode createdEditor = mapper.readTree(createResp.body());
+            editorUserId = createdEditor.get("id").asText();
+            assertEquals("CATALOG_EDITOR", createdEditor.get("role").asText());
+
+            String editorToken = loginAndGetToken(editorUsername, editorPass);
+
+            // 1. CATALOG_EDITOR SÍ puede crear, editar y borrar en catálogos
+            HttpResponse<String> compResp = sendJson("POST", "/api/catalogos/empresas", editorToken,
+                    "{\"code\":\"QA-CE-" + suffix + "\",\"name\":\"Empresa Editor QA\"}");
+            assertEquals(200, compResp.statusCode(), compResp.body());
+            companyId = mapper.readTree(compResp.body()).get("id").asText();
+
+            HttpResponse<String> matResp = sendJson("POST", "/api/catalogos/materiales", editorToken,
+                    "{\"code\":\"QA-CEM-" + suffix + "\",\"description\":\"Material Editor QA\",\"unit\":\"Kg\",\"baseCost\":15.00,\"paraTipoM\":\"pequeño\"}");
+            assertEquals(200, matResp.statusCode(), matResp.body());
+            materialId = mapper.readTree(matResp.body()).get("id").asText();
+
+            assertEquals(200, sendJson("PUT", "/api/catalogos/materiales?id=" + encode(materialId), editorToken,
+                    "{\"code\":\"QA-CEM-" + suffix + "\",\"description\":\"Material Editor Editado\",\"unit\":\"Kg\",\"baseCost\":19.00,\"paraTipoM\":\"pequeño\"}").statusCode());
+
+            // 2. ADMIN crea un proceso temporal para validar lectura vs escritura
+            String procCode = "QACE-" + suffix;
+            String procBody = String.format(
+                    "{\"code\":\"%s\",\"companyId\":\"%s\",\"mainProcess\":\"Proceso QA CE\",\"power\":\"10HP\",\"tipoM\":\"pequeño\"}",
+                    procCode, companyId
+            );
+            HttpResponse<String> adminProcResp = sendJson("POST", "/api/apus", adminToken, procBody);
+            assertEquals(200, adminProcResp.statusCode(), adminProcResp.body());
+            processId = mapper.readTree(adminProcResp.body()).get("id").asText();
+
+            // 3. CATALOG_EDITOR SÍ puede consultar procesos (solo lectura)
+            assertEquals(200, sendJson("GET", "/api/apus", editorToken, null).statusCode());
+            assertEquals(200, sendJson("GET", "/api/apus/porId?id=" + encode(processId), editorToken, null).statusCode());
+
+            // 4. CATALOG_EDITOR NO puede crear, editar ni eliminar procesos ni servicios (403 Forbidden)
+            assertEquals(403, sendJson("POST", "/api/apus", editorToken, procBody).statusCode());
+            assertEquals(403, sendJson("PUT", "/api/apus?id=" + encode(processId), editorToken, procBody).statusCode());
+            assertEquals(403, sendJson("DELETE", "/api/apus?id=" + encode(processId), editorToken, null).statusCode());
+
+            String srvBody = "{\"description\":\"Intento Servicio CE\",\"itemQuantity\":1,\"performance\":1,\"socialLawsPercentage\":0.25,\"adminPercentage\":0.10,\"utilityContingencyPercentage\":0.20,\"materials\":[],\"equipments\":[],\"labors\":[]}";
+            assertEquals(403, sendJson("POST", "/api/apus/servicios?processId=" + encode(processId), editorToken, srvBody).statusCode());
+            assertEquals(403, sendJson("PUT", "/api/apus/servicios?serviceId=" + encode(UUID.randomUUID().toString()), editorToken, srvBody).statusCode());
+            assertEquals(403, sendJson("DELETE", "/api/apus/servicios?serviceId=" + encode(UUID.randomUUID().toString()), editorToken, null).statusCode());
+
+            // 5. CATALOG_EDITOR NO puede acceder a endpoints ADMIN (403 Forbidden)
+            assertEquals(403, sendJson("GET", "/api/usuarios", editorToken, null).statusCode());
+            assertEquals(403, sendBytes("GET", "/api/admin/backup", editorToken).statusCode());
+
+            // 6. CATALOG_EDITOR puede eliminar sus catálogos no usados
+            assertEquals(204, sendJson("DELETE", "/api/catalogos/materiales?id=" + encode(materialId), editorToken, null).statusCode());
+            materialId = null;
+        } finally {
+            if (processId != null && processRepository.existsById(processId)) processRepository.deleteById(processId);
+            if (materialId != null && materialRepository.existsById(materialId)) materialRepository.deleteById(materialId);
+            if (companyId != null && companyRepository.existsById(companyId)) companyRepository.deleteById(companyId);
+            if (editorUserId != null && userRepository.existsById(editorUserId)) userRepository.deleteById(editorUserId);
+            userRepository.deleteById(tempAdmin.getId());
+        }
+    }
 }
