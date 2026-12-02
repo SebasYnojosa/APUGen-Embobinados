@@ -242,7 +242,7 @@ export default function ProcessPrintDocument({
                         </tbody>
                     </table>
 
-                    <footer className="apu-print-footer-note">
+                    <footer className="print-footer-note">
                         <span>
                             {COMPANY_NAME} · {COMPANY_RIF}
                         </span>

@@ -111,7 +111,7 @@ html.theme-transitioning *::after {
   width: 100%;
   border-collapse: collapse;
   table-layout: fixed;
-  margin-bottom: 5.5px;
+  margin-bottom: 20px;
   border: 1.3px solid #1e293b;
 }
 
@@ -234,7 +234,7 @@ html.theme-transitioning *::after {
   page-break-inside: avoid;
 }
 
-.apu-print-footer-note {
+.print-footer-note {
   margin-top: 6px;
   display: flex;
   justify-content: space-between;
@@ -242,6 +242,10 @@ html.theme-transitioning *::after {
   color: #64748b;
   border-top: 0.75px solid #cbd5e1;
   padding-top: 3px;
+}
+
+.apu-print-footer-note {
+  justify-content: right;
 }
 
 @page {

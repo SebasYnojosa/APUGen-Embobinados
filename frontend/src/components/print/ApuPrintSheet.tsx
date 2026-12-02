@@ -5,9 +5,6 @@ import { formatDateTime } from '../../utils/dateUtils';
 import {
     COMPANY_LOGO_SRC,
     COMPANY_NAME,
-    COMPANY_RIF,
-    calculateWorkDays,
-    calculateWorkHours,
     formatPrintDecimal,
     formatPrintFactor,
     formatPrintMoney,
@@ -46,15 +43,11 @@ export default function ApuPrintSheet({
 
     const specParts: string[] = [];
     if (process.power) specParts.push(`Pot.: ${process.power}`);
-    if (process.tipoM) specParts.push(`Motor: ${formatMotorType(process.tipoM)}`);
+    // if (process.tipoM) specParts.push(`Motor: ${formatMotorType(process.tipoM)}`);
     if (process.brand) specParts.push(`Marca: ${process.brand}`);
     if (process.serial) specParts.push(`Serial: ${process.serial}`);
     if (process.location) specParts.push(`Ubic.: ${process.location}`);
-    const specsSummary = specParts.length > 0 ? specParts.join('  ·  ') : 'Sin especificaciones adicionales';
-
-    const workDays = calculateWorkDays(service.performance);
-    const workHours = calculateWorkHours(service.performance);
-    const emittedAt = formatDateTime(service.updatedAt || service.createdAt);
+    // const specsSummary = specParts.length > 0 ? specParts.join(',') : 'Sin especificaciones adicionales';
 
     return (
         <section className="apu-print-page">
@@ -72,12 +65,7 @@ export default function ApuPrintSheet({
                         Análisis de Precio Unitario (A.P.U.)
                     </span>
                     <span className="apu-print-doc-sub">
-                        {partidaNumber !== undefined
-                            ? `Partida ${partidaNumber}${totalPartidas ? ` de ${totalPartidas}` : ''}  ·  Código: ${service.code}`
-                            : `Código APU: ${service.code}`}
-                    </span>
-                    <span className="apu-print-doc-sub">
-                        Duración est.: {formatPrintDecimal(workDays, 2)} días ({formatPrintDecimal(workHours, 2)} hrs)  ·  Act.: {emittedAt}
+                        {`APU: ${service.code}`}
                     </span>
                 </div>
             </header>
@@ -85,12 +73,12 @@ export default function ApuPrintSheet({
             {/* DATOS GENERALES DE LA OBRA Y PARTIDA */}
             <table className="apu-sheet-table">
                 <colgroup>
-                    <col style={{ width: '12%' }} />
-                    <col style={{ width: '35%' }} />
-                    <col style={{ width: '9%' }} />
-                    <col style={{ width: '15%' }} />
-                    <col style={{ width: '12%' }} />
-                    <col style={{ width: '17%' }} />
+                    <col style={{ width: '10%' }} />
+                    <col style={{ width: '40%' }} />
+                    <col style={{ width: '10%' }} />
+                    <col style={{ width: '10%' }} />
+                    <col style={{ width: '10%' }} />
+                    <col style={{ width: '10%' }} />
                 </colgroup>
                 <tbody>
                     <tr>
@@ -122,7 +110,11 @@ export default function ApuPrintSheet({
                     <tr>
                         <td className="apu-sheet-meta-label">Equipo:</td>
                         <td className="apu-sheet-meta-value" style={{ fontSize: '7.6pt', color: '#334155' }}>
-                            {specsSummary}
+                            {specParts.length > 0 ? (
+                                specParts.map((part) => <div key={part}>{part}</div>)
+                            ) : (
+                                'Sin especificaciones adicionales'
+                            )}
                         </td>
                         <td className="apu-sheet-meta-label">Cantidad:</td>
                         <td className="apu-sheet-meta-value apu-sheet-center" style={{ fontWeight: 700 }}>
@@ -139,12 +131,12 @@ export default function ApuPrintSheet({
             {/* 1. MATERIALES */}
             <table className="apu-sheet-table apu-sheet-zebra">
                 <colgroup>
-                    <col style={{ width: '12%' }} />
+                    <col style={{ width: '10%' }} />
                     <col style={{ width: '40%' }} />
                     <col style={{ width: '10%' }} />
-                    <col style={{ width: '11%' }} />
-                    <col style={{ width: '13.5%' }} />
-                    <col style={{ width: '13.5%' }} />
+                    <col style={{ width: '10%' }} />
+                    <col style={{ width: '10%' }} />
+                    <col style={{ width: '10%' }} />
                 </colgroup>
                 <thead>
                     <tr>
@@ -207,12 +199,12 @@ export default function ApuPrintSheet({
             {/* 2. EQUIPOS */}
             <table className="apu-sheet-table apu-sheet-zebra">
                 <colgroup>
-                    <col style={{ width: '12%' }} />
+                    <col style={{ width: '10%' }} />
                     <col style={{ width: '40%' }} />
                     <col style={{ width: '10%' }} />
-                    <col style={{ width: '11%' }} />
-                    <col style={{ width: '13.5%' }} />
-                    <col style={{ width: '13.5%' }} />
+                    <col style={{ width: '10%' }} />
+                    <col style={{ width: '10%' }} />
+                    <col style={{ width: '10%' }} />
                 </colgroup>
                 <thead>
                     <tr>
@@ -275,12 +267,12 @@ export default function ApuPrintSheet({
             {/* 3. MANO DE OBRA */}
             <table className="apu-sheet-table apu-sheet-zebra">
                 <colgroup>
-                    <col style={{ width: '12%' }} />
+                    <col style={{ width: '10%' }} />
                     <col style={{ width: '40%' }} />
                     <col style={{ width: '10%' }} />
-                    <col style={{ width: '11%' }} />
-                    <col style={{ width: '13.5%' }} />
-                    <col style={{ width: '13.5%' }} />
+                    <col style={{ width: '10%' }} />
+                    <col style={{ width: '10%' }} />
+                    <col style={{ width: '10%' }} />
                 </colgroup>
                 <thead>
                     <tr>
@@ -321,31 +313,26 @@ export default function ApuPrintSheet({
                 </tbody>
                 <tfoot>
                     <tr className="apu-sheet-subtotal-row">
-                        <td colSpan={4} style={{ textAlign: 'right' }}>
+                        <td colSpan={5} style={{ textAlign: 'right' }}>
                             Total en Mano de Obra
                         </td>
-                        <td className="apu-sheet-center">USD/Día</td>
                         <td className="apu-sheet-num">{formatPrintMoney(totalLaborsBase)}</td>
                     </tr>
                     <tr>
-                        <td colSpan={2} className="apu-sheet-num" style={{ fontWeight: 600, backgroundColor: '#f8fafc' }}>
+                        <td colSpan={3} className="apu-sheet-num" style={{ fontWeight: 600, backgroundColor: '#f8fafc' }}>
                             {formatPrintPercentNumber(service.socialLawsPercentage)} %
                         </td>
-                        <td colSpan={2} style={{ fontWeight: 600, backgroundColor: '#f8fafc' }}>
+                        <td colSpan={2} style={{ fontWeight: 600, backgroundColor: '#f8fafc', textAlign: 'right'}}>
                             Leyes Sociales
-                        </td>
-                        <td className="apu-sheet-center" style={{ backgroundColor: '#f8fafc' }}>
-                            USD/Día
                         </td>
                         <td className="apu-sheet-num" style={{ fontWeight: 600, backgroundColor: '#f8fafc' }}>
                             {formatPrintMoney(socialLawsCost)}
                         </td>
                     </tr>
                     <tr className="apu-sheet-subtotal-row">
-                        <td colSpan={4} style={{ textAlign: 'right' }}>
+                        <td colSpan={5} style={{ textAlign: 'right' }}>
                             Costo Diario Personal
                         </td>
-                        <td className="apu-sheet-center">USD/Día</td>
                         <td className="apu-sheet-num">{formatPrintMoney(totalLaborsDaily)}</td>
                     </tr>
                     <tr className="apu-sheet-unit-row">
@@ -365,19 +352,19 @@ export default function ApuPrintSheet({
             <div className="apu-print-keep">
                 <table className="apu-sheet-summary-table">
                     <colgroup>
-                        <col style={{ width: '12%' }} />
+                        <col style={{ width: '10%' }} />
                         <col style={{ width: '40%' }} />
                         <col style={{ width: '10%' }} />
-                        <col style={{ width: '11%' }} />
-                        <col style={{ width: '13.5%' }} />
-                        <col style={{ width: '13.5%' }} />
+                        <col style={{ width: '10%' }} />
+                        <col style={{ width: '10%' }} />
+                        <col style={{ width: '10%' }} />
                     </colgroup>
                     <tbody>
                         <tr>
                             <td className="apu-sheet-center" style={{ fontWeight: 700 }}>
                                 *
                             </td>
-                            <td colSpan={3} style={{ fontWeight: 600 }}>
+                            <td colSpan={3} style={{ fontWeight: 600, textAlign: 'right' }}>
                                 Costo Unitario Directo
                             </td>
                             <td className="apu-sheet-center" style={{ fontWeight: 600 }}>
@@ -399,7 +386,7 @@ export default function ApuPrintSheet({
                             <td className="apu-sheet-center" style={{ fontWeight: 700 }}>
                                 *
                             </td>
-                            <td colSpan={3} style={{ fontWeight: 600 }}>
+                            <td colSpan={3} style={{ fontWeight: 600, textAlign: 'right' }}>
                                 Costo Unitario Total
                             </td>
                             <td className="apu-sheet-center" style={{ fontWeight: 600 }}>
@@ -434,12 +421,9 @@ export default function ApuPrintSheet({
                     </tbody>
                 </table>
 
-                <footer className="apu-print-footer-note">
+                <footer className="print-footer-note apu-print-footer-note">
                     <span>
-                        {COMPANY_NAME} · {COMPANY_RIF}
-                    </span>
-                    <span>
-                        Proceso: {process.code} · APU: {service.code}
+                        {partidaNumber !== undefined ? `Partida ${partidaNumber}${totalPartidas ? ` de ${totalPartidas}` : ''}` : ''}
                     </span>
                 </footer>
             </div>
