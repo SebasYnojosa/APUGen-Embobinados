@@ -4,6 +4,7 @@ import { apuService } from '../services/apuServices';
 import { formatMotorType } from '../utils/codificationUtils';
 import { formatDateTime } from '../utils/dateUtils';
 import { useAuth } from '../context/AuthContext';
+import ApuPrintSheet from '../components/print/ApuPrintSheet';
 import type { ServiceResponseDTO } from '../types';
 
 export default function ApuDetail() {
@@ -69,12 +70,22 @@ export default function ApuDetail() {
         `$${(amount || 0).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
     const formatPercent = (dec: number) => `${((dec || 0) * 100).toFixed(0)}%`;
 
+    const handlePrint = () => {
+        const previousTitle = document.title;
+        document.title = `APU_${service.code.replace(/[^a-zA-Z0-9_-]/g, '_')}`;
+        window.print();
+        window.setTimeout(() => {
+            document.title = previousTitle;
+        }, 300);
+    };
+
     return (
-        <div className="max-w-6xl mx-auto p-3 sm:p-4 space-y-5 sm:space-y-6">
+        <>
+        <div className="max-w-6xl mx-auto p-3 sm:p-4 space-y-5 sm:space-y-6 print:hidden">
             {/* ENCABEZADO Y ACCIONES */}
-            <div className="flex flex-col lg:flex-row lg:justify-between lg:items-center gap-4 bg-base-100 p-4 sm:p-6 rounded-box shadow border border-base-200 print:shadow-none print:border-none">
+            <div className="flex flex-col lg:flex-row lg:justify-between lg:items-center gap-4 bg-base-100 p-4 sm:p-6 rounded-box shadow border border-base-200">
                 <div className="min-w-0">
-                    <div className="badge badge-primary mb-2 font-bold print:hidden">APU Servicio</div>
+                    <div className="badge badge-primary mb-2 font-bold">APU Servicio</div>
                     <h1 className="text-2xl sm:text-3xl font-bold break-words">{service.code}</h1>
                     <p className="text-base sm:text-lg font-semibold mt-1 break-words">{service.description}</p>
                     <p className="text-base-content/70 text-sm break-words">
@@ -85,7 +96,7 @@ export default function ApuDetail() {
                         <span><strong>Última actualización:</strong> {formatDateTime(service.updatedAt)}</span>
                     </p>
                 </div>
-                <div className="flex flex-wrap justify-center gap-2.5 sm:gap-3 lg:flex-col lg:items-end lg:justify-start lg:gap-2 w-full lg:w-auto print:hidden shrink-0">
+                <div className="flex flex-wrap justify-center gap-2.5 sm:gap-3 lg:flex-col lg:items-end lg:justify-start lg:gap-2 w-full lg:w-auto shrink-0">
                     <button
                         type="button"
                         className="btn btn-outline btn-sm whitespace-nowrap w-48"
@@ -102,7 +113,7 @@ export default function ApuDetail() {
                             Editar Servicio
                         </button>
                     )}
-                    <button type="button" className="btn btn-primary btn-sm whitespace-nowrap w-48" onClick={() => window.print()}>
+                    <button type="button" className="btn btn-primary btn-sm whitespace-nowrap w-48" onClick={handlePrint}>
                         🖨️ Imprimir / PDF
                     </button>
                 </div>
@@ -443,12 +454,18 @@ export default function ApuDetail() {
                     <div className="stat-value text-lg sm:text-xl font-mono">{formatCurrency(service.utilityCostValue)}</div>
                     <div className="stat-desc">Sobre Costo + Admin</div>
                 </div>
-                <div className="stat bg-primary text-primary-content print:bg-transparent print:text-black">
-                    <div className="stat-title text-primary-content/80 print:text-black font-bold">Precio Unitario Propuesto</div>
+                <div className="stat bg-primary text-primary-content">
+                    <div className="stat-title text-primary-content/80 font-bold">Precio Unitario Propuesto</div>
                     <div className="stat-value text-2xl sm:text-3xl">${service.proposedUnitPrice.toLocaleString('en-US')}</div>
-                    <div className="stat-desc text-primary-content/80 print:text-black">Calculado real: {formatCurrency(service.calculatedUnitPrice)}</div>
+                    <div className="stat-desc text-primary-content/80">Calculado real: {formatCurrency(service.calculatedUnitPrice)}</div>
                 </div>
             </div>
         </div>
+
+        {/* PLANTILLA DE IMPRESIÓN TIPO EXCEL */}
+        <div className="hidden print:block apu-print-root">
+            <ApuPrintSheet data={data} />
+        </div>
+        </>
     );
 }

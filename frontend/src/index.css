@@ -26,3 +26,259 @@ html.theme-transitioning *::after {
   transition-duration: 350ms !important;
   transition-timing-function: ease !important;
 }
+
+/* ============================================================
+   PLANTILLA DE IMPRESIÓN TIPO EXCEL (APUs Y RESUMEN DE OBRA)
+   ============================================================ */
+.apu-print-root {
+  font-family: "Segoe UI", Calibri, Arial, Helvetica, sans-serif;
+  color: #0f172a;
+  background-color: #ffffff;
+  font-size: 8pt;
+  line-height: 1.22;
+  -webkit-print-color-adjust: exact;
+  print-color-adjust: exact;
+}
+
+.apu-print-root * {
+  box-sizing: border-box;
+  -webkit-print-color-adjust: exact;
+  print-color-adjust: exact;
+}
+
+.apu-print-page {
+  width: 100%;
+  background: #ffffff;
+  color: #0f172a;
+}
+
+.apu-print-letterhead {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding-bottom: 5px;
+  margin-bottom: 7px;
+  border-bottom: 2px solid #1b3a70;
+  position: relative;
+}
+
+.apu-print-letterhead::after {
+  content: "";
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: -4px;
+  height: 1px;
+  background-color: #c81e1e;
+}
+
+.apu-print-logo {
+  height: 86px;
+  width: auto;
+  object-fit: contain;
+  display: block;
+  margin: 15px 0;
+}
+
+.apu-print-doc-meta {
+  text-align: right;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 2px;
+}
+
+.apu-print-doc-badge {
+  display: inline-block;
+  background-color: #1b3a70;
+  color: #ffffff;
+  font-weight: 700;
+  font-size: 8.8pt;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  padding: 2px 9px;
+  border-radius: 2px;
+}
+
+.apu-print-doc-sub {
+  font-size: 7.4pt;
+  color: #475569;
+  font-variant-numeric: tabular-nums;
+}
+
+.apu-sheet-table {
+  width: 100%;
+  border-collapse: collapse;
+  table-layout: fixed;
+  margin-bottom: 5.5px;
+  border: 1.3px solid #1e293b;
+}
+
+.apu-sheet-table th,
+.apu-sheet-table td {
+  border: 0.75px solid #94a3b8;
+  padding: 2px 4.5px;
+  vertical-align: middle;
+  word-wrap: break-word;
+  overflow-wrap: break-word;
+}
+
+.apu-sheet-meta-label {
+  background-color: #f1f5f9;
+  color: #1e293b;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.apu-sheet-meta-value {
+  background-color: #ffffff;
+  color: #0f172a;
+}
+
+.apu-sheet-section-bar {
+  background-color: #1b3a70;
+  color: #ffffff;
+  font-weight: 700;
+  font-size: 8pt;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  padding: 2.5px 6px !important;
+  border: 1px solid #1b3a70 !important;
+  text-align: left;
+}
+
+.apu-sheet-col-head th {
+  background-color: #e8eef7;
+  color: #0f172a;
+  font-weight: 700;
+  font-size: 7.7pt;
+  border-top: 1px solid #1e293b;
+  border-bottom: 1.15px solid #1e293b;
+  padding: 2.5px 4.5px;
+}
+
+.apu-sheet-zebra tbody tr:nth-child(even) td {
+  background-color: #f8fafc;
+}
+
+.apu-sheet-num {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.apu-sheet-center {
+  text-align: center;
+  white-space: nowrap;
+}
+
+.apu-sheet-code {
+  font-family: Consolas, "Courier New", monospace;
+  font-size: 7.5pt;
+  color: #334155;
+  white-space: nowrap;
+}
+
+.apu-sheet-subtotal-row td {
+  background-color: #f8fafc !important;
+  border-top: 1.1px solid #475569;
+  font-weight: 600;
+}
+
+.apu-sheet-unit-row td {
+  background-color: #ffffff;
+  border-color: transparent;
+  padding-top: 2.5px;
+  padding-bottom: 2.5px;
+}
+
+.apu-sheet-unit-row td.apu-sheet-unit-box {
+  background-color: #e8eef7 !important;
+  border: 1.25px solid #1b3a70 !important;
+  font-weight: 700;
+  color: #0f172a;
+}
+
+.apu-sheet-summary-table {
+  width: 100%;
+  border-collapse: collapse;
+  table-layout: fixed;
+  border: 1.5px solid #1e293b;
+  margin-top: 6px;
+}
+
+.apu-sheet-summary-table td {
+  border: 0.75px solid #94a3b8;
+  padding: 3px 6px;
+  vertical-align: middle;
+}
+
+.apu-sheet-calc-row td {
+  background-color: #f1f5f9;
+  font-weight: 700;
+  border-top: 1.2px solid #1e293b;
+}
+
+.apu-sheet-proposed-row td {
+  background-color: #1b3a70;
+  color: #ffffff;
+  font-weight: 700;
+  font-size: 9.5pt;
+  border: 1.5px solid #1b3a70;
+  padding: 4.5px 6px;
+}
+
+.apu-print-keep {
+  break-inside: avoid;
+  page-break-inside: avoid;
+}
+
+.apu-print-footer-note {
+  margin-top: 6px;
+  display: flex;
+  justify-content: space-between;
+  font-size: 7pt;
+  color: #64748b;
+  border-top: 0.75px solid #cbd5e1;
+  padding-top: 3px;
+}
+
+@page {
+  size: letter portrait;
+  margin: 0;
+}
+
+@media print {
+  html,
+  body,
+  [data-theme="dark"],
+  [data-theme="light"] {
+    background: #ffffff !important;
+    color: #0f172a !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    overflow: visible !important;
+  }
+
+  .apu-print-page {
+    padding: 9mm;
+    break-after: page;
+    page-break-after: always;
+  }
+
+  .apu-print-page:last-child {
+    break-after: auto;
+    page-break-after: auto;
+  }
+
+  .apu-sheet-table thead {
+    display: table-header-group;
+  }
+
+  .apu-sheet-table tr,
+  .apu-sheet-summary-table tr {
+    break-inside: avoid;
+    page-break-inside: avoid;
+  }
+}

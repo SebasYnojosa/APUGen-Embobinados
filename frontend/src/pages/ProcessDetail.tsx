@@ -4,7 +4,8 @@ import { apuService } from '../services/apuServices';
 import { formatMotorType } from '../utils/codificationUtils';
 import { formatDateTime } from '../utils/dateUtils';
 import { useAuth } from '../context/AuthContext';
-import type { ProcessResponseDTO } from '../types';
+import ProcessPrintDocument from '../components/print/ProcessPrintDocument';
+import type { ProcessResponseDTO, ServiceResponseDTO } from '../types';
 
 export default function ProcessDetail() {
     const { canManageProcesses } = useAuth();
@@ -13,6 +14,8 @@ export default function ProcessDetail() {
     const navigate = useNavigate();
 
     const [data, setData] = useState<ProcessResponseDTO | null>(null);
+    const [serviceDetails, setServiceDetails] = useState<ServiceResponseDTO[]>([]);
+    const [preparingPrint, setPreparingPrint] = useState<boolean>(false);
     const [loading, setLoading] = useState<boolean>(true);
     const [error, setError] = useState<string | null>(null);
 
@@ -22,6 +25,7 @@ export default function ProcessDetail() {
             setLoading(true);
             const response = await apuService.getProcessById(processId);
             setData(response);
+            setServiceDetails([]);
             setError(null);
         } catch (err: any) {
             setError(err.response?.data?.message || 'Error al cargar los detalles del proceso.');
@@ -41,6 +45,37 @@ export default function ProcessDetail() {
             fetchProcess();
         } catch (err: any) {
             alert(err.response?.data?.message || 'Error al eliminar el servicio.');
+        }
+    };
+
+    const handlePrintProcess = async () => {
+        if (!data || preparingPrint) return;
+        try {
+            const currentIds = data.services.map((s) => s.id).join(',');
+            const loadedIds = serviceDetails.map((d) => d.service.id).join(',');
+
+            if (data.services.length > 0 && currentIds !== loadedIds) {
+                setPreparingPrint(true);
+                const details = await Promise.all(
+                    data.services.map((srv) => apuService.getServiceById(srv.id))
+                );
+                setServiceDetails(details);
+            }
+
+            const previousTitle = document.title;
+            document.title = `OBRA_${data.process.code.replace(/[^a-zA-Z0-9_-]/g, '_')}`;
+            window.requestAnimationFrame(() => {
+                window.requestAnimationFrame(() => {
+                    window.print();
+                    window.setTimeout(() => {
+                        document.title = previousTitle;
+                    }, 300);
+                });
+            });
+        } catch (err: any) {
+            alert(err.response?.data?.message || 'No se pudieron cargar todos los APUs para imprimir la obra.');
+        } finally {
+            setPreparingPrint(false);
         }
     };
 
@@ -67,11 +102,12 @@ export default function ProcessDetail() {
     const { process, services, servicesCount, totalCalculatedPrice, totalProposedPrice } = data;
 
     return (
-        <div className="max-w-7xl mx-auto p-3 sm:p-4 space-y-5 sm:space-y-6">
+        <>
+        <div className="max-w-7xl mx-auto p-3 sm:p-4 space-y-5 sm:space-y-6 print:hidden">
             {/* ENCABEZADO DE LA OBRA */}
-            <div className="flex flex-col lg:flex-row lg:justify-between lg:items-center gap-4 bg-base-100 p-4 sm:p-6 rounded-box shadow border border-base-200 print:shadow-none print:border-none">
+            <div className="flex flex-col lg:flex-row lg:justify-between lg:items-center gap-4 bg-base-100 p-4 sm:p-6 rounded-box shadow border border-base-200">
                 <div className="min-w-0">
-                    <div className="badge badge-primary mb-2 font-bold print:hidden">Obra / Proceso</div>
+                    <div className="badge badge-primary mb-2 font-bold">Obra / Proceso</div>
                     <h1 className="text-2xl sm:text-3xl font-bold break-words">{process.code}</h1>
                     <p className="text-base-content/70 text-base sm:text-lg break-words">
                         {process.mainProcess} - <span className="font-semibold text-base-content">{process.company?.name}</span>
@@ -81,7 +117,7 @@ export default function ProcessDetail() {
                         <span><strong>Última actualización:</strong> {formatDateTime(process.updatedAt)}</span>
                     </p>
                 </div>
-                <div className="flex flex-wrap justify-center gap-2.5 sm:gap-3 lg:grid lg:grid-cols-2 lg:gap-2 w-full lg:w-auto print:hidden shrink-0">
+                <div className="flex flex-wrap justify-center gap-2.5 sm:gap-3 lg:grid lg:grid-cols-2 lg:gap-2 w-full lg:w-auto shrink-0">
                     <button type="button" className="btn btn-outline btn-sm whitespace-nowrap w-48" onClick={() => navigate('/apus')}>Volver</button>
                     {canManageProcesses && (
                         <button
@@ -92,8 +128,13 @@ export default function ProcessDetail() {
                             Editar Obra
                         </button>
                     )}
-                    <button type="button" className="btn btn-secondary btn-outline btn-sm whitespace-nowrap w-48" onClick={() => window.print()}>
-                        🖨️ Imprimir Obra / PDF
+                    <button
+                        type="button"
+                        disabled={preparingPrint}
+                        className="btn btn-secondary btn-outline btn-sm whitespace-nowrap w-48"
+                        onClick={handlePrintProcess}
+                    >
+                        {preparingPrint ? 'Preparando PDF...' : '🖨️ Imprimir Obra / PDF'}
                     </button>
                     {canManageProcesses && (
                         <Link
@@ -303,12 +344,22 @@ export default function ProcessDetail() {
                     <div className="stat-value text-xl sm:text-2xl font-mono">{formatCurrency(totalCalculatedPrice)}</div>
                     <div className="stat-desc">Suma exacta sin redondeo</div>
                 </div>
-                <div className="stat bg-primary text-primary-content print:bg-transparent print:text-black">
-                    <div className="stat-title text-primary-content/80 print:text-black font-bold">Total Propuesto de la Obra</div>
+                <div className="stat bg-primary text-primary-content">
+                    <div className="stat-title text-primary-content/80 font-bold">Total Propuesto de la Obra</div>
                     <div className="stat-value text-2xl sm:text-3xl">${totalProposedPrice.toLocaleString('en-US')}</div>
-                    <div className="stat-desc text-primary-content/80 print:text-black">Suma de precios propuestos</div>
+                    <div className="stat-desc text-primary-content/80">Suma de precios propuestos</div>
                 </div>
             </div>
         </div>
+
+        {/* PLANTILLA DE IMPRESIÓN TIPO EXCEL (RESUMEN GENERAL + CADA APU DE PARTIDA) */}
+        <div className="hidden print:block">
+            <ProcessPrintDocument
+                data={data}
+                serviceDetails={serviceDetails}
+                includeServiceSheets
+            />
+        </div>
+        </>
     );
 }

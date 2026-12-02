@@ -118,7 +118,7 @@ function AuthenticatedLayout() {
     const mustChangePassword = Boolean(user?.mustChangePassword);
 
     return (
-        <div className="min-h-screen bg-base-200 print:bg-white overflow-x-clip">
+        <div className="min-h-screen bg-base-200 print:bg-white print:min-h-0 overflow-x-clip print:overflow-visible">
             {/* NAVBAR SUPERIOR */}
             <header ref={headerRef} className="bg-base-100 shadow-sm print:hidden sticky top-0 z-40">
                 <div className="navbar max-w-7xl mx-auto px-3 sm:px-6 min-h-14">
