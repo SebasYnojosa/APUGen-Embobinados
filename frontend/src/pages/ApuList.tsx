@@ -6,10 +6,12 @@ import { formatDateTime } from '../utils/dateUtils';
 import QuickBrandButton from '../components/QuickBrandButton';
 import QuickPowerButton from '../components/QuickPowerButton';
 import { useAuth } from '../context/AuthContext';
+import { useDialog } from '../context/DialogContext';
 import type { Process } from '../types';
 
 export default function ApuList() {
     const { canManageProcesses } = useAuth();
+    const { showAlert, showConfirm } = useDialog();
     const [processes, setProcesses] = useState<Process[]>([]);
     const [loading, setLoading] = useState<boolean>(true);
     const [error, setError] = useState<string | null>(null);
@@ -33,12 +35,22 @@ export default function ApuList() {
     }, []);
 
     const handleDelete = async (proc: Process) => {
-        if (!confirm(`¿Estás seguro de eliminar el proceso ${proc.code} y TODOS sus servicios asociados?`)) return;
+        const confirmed = await showConfirm({
+            title: 'Eliminar proceso',
+            message: `¿Estás seguro de eliminar el proceso ${proc.code} y TODOS sus servicios asociados?`,
+            variant: 'error',
+            confirmText: 'Eliminar',
+        });
+        if (!confirmed) return;
         try {
             await apuService.deleteProcess(proc.id);
             fetchProcesses();
         } catch (err: any) {
-            alert(err.response?.data?.message || 'Error al eliminar el proceso');
+            await showAlert({
+                title: 'Error al eliminar',
+                message: err.response?.data?.message || 'Error al eliminar el proceso',
+                variant: 'error',
+            });
         }
     };
 

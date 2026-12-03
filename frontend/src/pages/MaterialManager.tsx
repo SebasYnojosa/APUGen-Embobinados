@@ -12,6 +12,7 @@ import {
     serializeParaTipoM,
 } from '../utils/codificationUtils';
 import { formatDateTime } from '../utils/dateUtils';
+import { useDialog } from '../context/DialogContext';
 import type { CatalogCodification, Material, MaterialRequest, MotorType } from '../types';
 
 interface MaterialFormState {
@@ -31,6 +32,7 @@ const INITIAL_FORM: MaterialFormState = {
 };
 
 export default function MaterialManager() {
+    const { showConfirm } = useDialog();
     const [materials, setMaterials] = useState<Material[]>([]);
     const [codifications, setCodifications] = useState<CatalogCodification[]>([]);
     const [loading, setLoading] = useState<boolean>(true);
@@ -220,7 +222,13 @@ export default function MaterialManager() {
     };
 
     const handleDelete = async (mat: Material) => {
-        if (!confirm(`¿Estás seguro de que deseas eliminar el material con código: ${mat.code}?`)) return;
+        const confirmed = await showConfirm({
+            title: 'Eliminar material',
+            message: `¿Estás seguro de que deseas eliminar el material con código: ${mat.code}?`,
+            variant: 'error',
+            confirmText: 'Eliminar',
+        });
+        if (!confirmed) return;
         setError(null);
         setSuccessMessage(null);
         try {

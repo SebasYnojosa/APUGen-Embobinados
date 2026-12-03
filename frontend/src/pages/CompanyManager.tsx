@@ -1,9 +1,11 @@
 import { useState, useEffect } from 'react';
 import { catalogService } from '../services/catalogServices';
 import { formatDateTime } from '../utils/dateUtils';
+import { useDialog } from '../context/DialogContext';
 import type { Company } from '../types';
 
 export default function CompanyManager() {
+    const { showConfirm } = useDialog();
     const [companies, setCompanies] = useState<Company[]>([]);
     const [loading, setLoading] = useState<boolean>(true);
     const [error, setError] = useState<string | null>(null);
@@ -82,7 +84,13 @@ export default function CompanyManager() {
     };
 
     const handleDelete = async (company: Company) => {
-        if (!confirm(`¿Estás seguro de eliminar la empresa con código: ${company.code}?`)) return;
+        const confirmed = await showConfirm({
+            title: 'Eliminar empresa',
+            message: `¿Estás seguro de eliminar la empresa con código: ${company.code}?`,
+            variant: 'error',
+            confirmText: 'Eliminar',
+        });
+        if (!confirmed) return;
         setError(null); setSuccessMessage(null);
         try {
             await catalogService.deleteCompany(company.id);

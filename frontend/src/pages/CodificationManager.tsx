@@ -6,6 +6,7 @@ import {
     CODIFICATION_TYPE_SHORT,
 } from '../utils/codificationUtils';
 import { formatDateTime } from '../utils/dateUtils';
+import { useDialog } from '../context/DialogContext';
 import type { CatalogCodification, CodificationType } from '../types';
 
 interface CodificationFormState {
@@ -36,6 +37,7 @@ const getErrorMessage = (err: unknown, fallback: string): string => {
 };
 
 export default function CodificationManager() {
+    const { showConfirm } = useDialog();
     const [codifications, setCodifications] = useState<CatalogCodification[]>([]);
     const [loading, setLoading] = useState<boolean>(true);
     const [error, setError] = useState<string | null>(null);
@@ -153,7 +155,13 @@ export default function CodificationManager() {
     };
 
     const handleDelete = async (item: CatalogCodification) => {
-        if (!confirm(`¿Estás seguro de eliminar la codificación "${item.code}" (${item.description})?`)) {
+        const confirmed = await showConfirm({
+            title: 'Eliminar codificación',
+            message: `¿Estás seguro de eliminar la codificación "${item.code}" (${item.description})?`,
+            variant: 'error',
+            confirmText: 'Eliminar',
+        });
+        if (!confirmed) {
             return;
         }
         setError(null);
