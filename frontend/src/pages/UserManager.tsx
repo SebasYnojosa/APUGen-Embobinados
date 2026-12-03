@@ -4,6 +4,7 @@ import { userService } from '../services/userService';
 import { backupService, extractBlobErrorMessage } from '../services/backupService';
 import RestoreBackupModal from '../components/RestoreBackupModal';
 import { useAuth } from '../context/AuthContext';
+import { useDialog } from '../context/DialogContext';
 import type { AuthUser, UserRole } from '../types';
 
 interface UserFormState {
@@ -56,6 +57,7 @@ const getRoleBadgeClass = (role: UserRole): string => {
 
 export default function UserManager() {
     const { user: currentUser, updateUser } = useAuth();
+    const { showConfirm } = useDialog();
 
     const [users, setUsers] = useState<AuthUser[]>([]);
     const [loading, setLoading] = useState<boolean>(true);
@@ -166,11 +168,13 @@ export default function UserManager() {
     const handleToggleStatus = async (target: AuthUser) => {
         const nextActive = !target.active;
         const actionLabel = nextActive ? 'activar' : 'desactivar';
-        if (
-            !confirm(
-                `¿Estás seguro de ${actionLabel} al usuario "${target.username}" (${target.fullName})?`
-            )
-        ) {
+        const confirmed = await showConfirm({
+            title: nextActive ? 'Activar usuario' : 'Desactivar usuario',
+            message: `¿Estás seguro de ${actionLabel} al usuario "${target.username}" (${target.fullName})?`,
+            variant: nextActive ? 'info' : 'warning',
+            confirmText: nextActive ? 'Activar' : 'Desactivar',
+        });
+        if (!confirmed) {
             return;
         }
 

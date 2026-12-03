@@ -12,6 +12,7 @@ import {
     serializeParaTipoM,
 } from '../utils/codificationUtils';
 import { formatDateTime } from '../utils/dateUtils';
+import { useDialog } from '../context/DialogContext';
 import type { CatalogCodification, Labor, LaborRequest, MotorType } from '../types';
 
 interface LaborFormState {
@@ -29,6 +30,7 @@ const INITIAL_FORM: LaborFormState = {
 };
 
 export default function LaborManager() {
+    const { showConfirm } = useDialog();
     const [labors, setLabor] = useState<Labor[]>([]);
     const [codifications, setCodifications] = useState<CatalogCodification[]>([]);
     const [loading, setLoading] = useState<boolean>(true);
@@ -216,7 +218,13 @@ export default function LaborManager() {
     };
 
     const handleDelete = async (lab: Labor) => {
-        if (!confirm(`¿Estás seguro de eliminar el cargo con código: ${lab.code}?`)) return;
+        const confirmed = await showConfirm({
+            title: 'Eliminar cargo',
+            message: `¿Estás seguro de eliminar el cargo con código: ${lab.code}?`,
+            variant: 'error',
+            confirmText: 'Eliminar',
+        });
+        if (!confirmed) return;
         setError(null);
         setSuccessMessage(null);
         try {

@@ -5,6 +5,7 @@ import { apuService } from '../services/apuServices';
 import { MOTOR_TYPE_OPTIONS } from '../utils/codificationUtils';
 import QuickBrandButton from '../components/QuickBrandButton';
 import QuickPowerButton from '../components/QuickPowerButton';
+import { useDialog } from '../context/DialogContext';
 import type { Brand, Company, MotorType, Power } from '../types';
 
 const normalizeText = (text: string) =>
@@ -22,6 +23,7 @@ const extractApiErrorMessage = (error: unknown, fallback: string): string => {
 
 export default function ProcessForm() {
     const navigate = useNavigate();
+    const { showAlert } = useDialog();
     const [searchParams] = useSearchParams();
 
     const editProcessId = searchParams.get('id');
@@ -125,12 +127,16 @@ export default function ProcessForm() {
                 setHeader(loaded);
                 setOriginalHeader(loaded);
             } catch (err: unknown) {
-                alert(extractApiErrorMessage(err, 'Error al cargar el proceso para edición.'));
+                await showAlert({
+                    title: 'Error al cargar proceso',
+                    message: extractApiErrorMessage(err, 'Error al cargar el proceso para edición.'),
+                    variant: 'error',
+                });
                 navigate('/apus');
             }
         };
         loadProcessToEdit();
-    }, [editProcessId, navigate]);
+    }, [editProcessId, navigate, showAlert]);
 
     const normalizedNameQuery = normalizeText(header.companyName);
     const filteredCompanies = normalizedNameQuery
@@ -414,12 +420,20 @@ export default function ProcessForm() {
     const handleSubmit = async (e: React.FormEvent) => {
         e.preventDefault();
         if (!header.code.trim()) {
-            alert('Ingresa el código de la solicitud.');
+            await showAlert({
+                title: 'Dato requerido',
+                message: 'Ingresa el código de la solicitud.',
+                variant: 'warning',
+            });
             focusElement('input-code');
             return;
         }
         if (!header.companyCode.trim()) {
-            alert('Selecciona una empresa del listado o ingresa un código de empresa para crear una nueva.');
+            await showAlert({
+                title: 'Empresa requerida',
+                message: 'Selecciona una empresa del listado o ingresa un código de empresa para crear una nueva.',
+                variant: 'warning',
+            });
             focusElement('input-companyCode');
             return;
         }
@@ -456,18 +470,27 @@ export default function ProcessForm() {
 
             if (isEditing && editProcessId) {
                 const updated = await apuService.updateProcess(editProcessId, processDTO);
-                alert(`Proceso ${updated.code} actualizado correctamente.`);
+                await showAlert({
+                    title: 'Proceso actualizado',
+                    message: `Proceso ${updated.code} actualizado correctamente.`,
+                    variant: 'success',
+                });
                 navigate(`/apus/detalle?id=${encodeURIComponent(updated.id)}`);
             } else {
                 const created = await apuService.createProcess(processDTO);
-                alert(`Proceso ${created.code} creado. Ahora puedes agregar sus servicios.`);
+                await showAlert({
+                    title: 'Proceso creado',
+                    message: `Proceso ${created.code} creado. Ahora puedes agregar sus servicios.`,
+                    variant: 'success',
+                });
                 navigate(`/apus/detalle?id=${encodeURIComponent(created.id)}`);
             }
         } catch (error: unknown) {
-            alert(
-                `Error al ${isEditing ? 'actualizar' : 'crear'} proceso: ` +
-                extractApiErrorMessage(error, 'Revisa los campos')
-            );
+            await showAlert({
+                title: `Error al ${isEditing ? 'actualizar' : 'crear'} proceso`,
+                message: extractApiErrorMessage(error, 'Revisa los campos'),
+                variant: 'error',
+            });
         } finally {
             setIsSaving(false);
         }

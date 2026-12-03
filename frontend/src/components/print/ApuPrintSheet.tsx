@@ -1,7 +1,5 @@
 import { useEffect } from 'react';
 import type { ServiceResponseDTO } from '../../types';
-import { formatMotorType } from '../../utils/codificationUtils';
-import { formatDateTime } from '../../utils/dateUtils';
 import {
     COMPANY_LOGO_SRC,
     COMPANY_NAME,

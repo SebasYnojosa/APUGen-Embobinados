@@ -12,6 +12,7 @@ import {
     serializeParaTipoM,
 } from '../utils/codificationUtils';
 import { formatDateTime } from '../utils/dateUtils';
+import { useDialog } from '../context/DialogContext';
 import type { CatalogCodification, Equipment, EquipmentRequest, MotorType } from '../types';
 
 interface EquipmentFormState {
@@ -31,6 +32,7 @@ const INITIAL_FORM: EquipmentFormState = {
 };
 
 export default function EquipmentManager() {
+    const { showConfirm } = useDialog();
     const [equipments, setEquipments] = useState<Equipment[]>([]);
     const [codifications, setCodifications] = useState<CatalogCodification[]>([]);
     const [loading, setLoading] = useState<boolean>(true);
@@ -232,7 +234,13 @@ export default function EquipmentManager() {
     };
 
     const handleDelete = async (equ: Equipment) => {
-        if (!confirm(`¿Estás seguro de que deseas eliminar el equipo con código: ${equ.code}?`)) return;
+        const confirmed = await showConfirm({
+            title: 'Eliminar equipo',
+            message: `¿Estás seguro de que deseas eliminar el equipo con código: ${equ.code}?`,
+            variant: 'error',
+            confirmText: 'Eliminar',
+        });
+        if (!confirmed) return;
         setError(null);
         setSuccessMessage(null);
         try {

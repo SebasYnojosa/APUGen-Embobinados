@@ -4,11 +4,13 @@ import { apuService } from '../services/apuServices';
 import { formatMotorType } from '../utils/codificationUtils';
 import { formatDateTime } from '../utils/dateUtils';
 import { useAuth } from '../context/AuthContext';
+import { useDialog } from '../context/DialogContext';
 import ProcessPrintDocument from '../components/print/ProcessPrintDocument';
 import type { ProcessResponseDTO, ServiceResponseDTO } from '../types';
 
 export default function ProcessDetail() {
     const { canManageProcesses } = useAuth();
+    const { showAlert, showConfirm } = useDialog();
     const [searchParams] = useSearchParams();
     const processId = searchParams.get('id');
     const navigate = useNavigate();
@@ -39,12 +41,22 @@ export default function ProcessDetail() {
     }, [processId]);
 
     const handleDeleteService = async (serviceId: string, serviceCode: string) => {
-        if (!confirm(`¿Estás seguro de eliminar el servicio ${serviceCode}?`)) return;
+        const confirmed = await showConfirm({
+            title: 'Eliminar servicio',
+            message: `¿Estás seguro de eliminar el servicio ${serviceCode}?`,
+            variant: 'error',
+            confirmText: 'Eliminar',
+        });
+        if (!confirmed) return;
         try {
             await apuService.deleteService(serviceId);
             fetchProcess();
         } catch (err: any) {
-            alert(err.response?.data?.message || 'Error al eliminar el servicio.');
+            await showAlert({
+                title: 'Error al eliminar',
+                message: err.response?.data?.message || 'Error al eliminar el servicio.',
+                variant: 'error',
+            });
         }
     };
 
@@ -73,7 +85,11 @@ export default function ProcessDetail() {
                 });
             });
         } catch (err: any) {
-            alert(err.response?.data?.message || 'No se pudieron cargar todos los APUs para imprimir la obra.');
+            await showAlert({
+                title: 'Error al preparar impresión',
+                message: err.response?.data?.message || 'No se pudieron cargar todos los APUs para imprimir la obra.',
+                variant: 'error',
+            });
         } finally {
             setPreparingPrint(false);
         }

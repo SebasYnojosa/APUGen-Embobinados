@@ -5,14 +5,19 @@ import './index.css';
 import App from './App.tsx';
 import { AuthProvider } from './context/AuthContext.tsx';
 import { ThemeProvider } from './context/ThemeContext.tsx';
+import { DialogProvider } from './context/DialogContext.tsx';
+import ServerWaitingOverlay from './components/ServerWaitingOverlay.tsx';
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
     <BrowserRouter>
       <ThemeProvider>
-        <AuthProvider>
-          <App />
-        </AuthProvider>
+        <DialogProvider>
+          <AuthProvider>
+            <App />
+            <ServerWaitingOverlay />
+          </AuthProvider>
+        </DialogProvider>
       </ThemeProvider>
     </BrowserRouter>
   </StrictMode>,

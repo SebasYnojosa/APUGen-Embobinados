@@ -12,6 +12,7 @@ import {
     formatParaTipoMLabels,
     isItemCompatibleWithMotorType,
 } from '../utils/codificationUtils';
+import { useDialog } from '../context/DialogContext';
 import type {
     Material,
     Equipment,
@@ -43,6 +44,7 @@ interface CreateCodifModalState {
 
 export default function ApuForm() {
     const navigate = useNavigate();
+    const { showAlert } = useDialog();
     const [searchParams] = useSearchParams();
 
     const createForProcessId = searchParams.get('processId');
@@ -181,16 +183,24 @@ export default function ApuForm() {
                     const data = await apuService.getProcessById(createForProcessId);
                     setParentProcess(data.process);
                 } else {
-                    alert('Debe seleccionar un proceso (obra) para crear o editar un servicio.');
+                    await showAlert({
+                        title: 'Proceso requerido',
+                        message: 'Debe seleccionar un proceso (obra) para crear o editar un servicio.',
+                        variant: 'warning',
+                    });
                     navigate('/apus');
                 }
             } catch (err: any) {
-                alert(err.response?.data?.message || 'Error al cargar los datos del servicio.');
+                await showAlert({
+                    title: 'Error al cargar servicio',
+                    message: err.response?.data?.message || 'Error al cargar los datos del servicio.',
+                    variant: 'error',
+                });
                 navigate('/apus');
             }
         };
         loadContext();
-    }, [editServiceId, createForProcessId, navigate]);
+    }, [editServiceId, createForProcessId, navigate, showAlert]);
 
     const handleInputChange = (e: React.ChangeEvent<HTMLInputElement>) => {
         const { name, value } = e.target;
@@ -830,26 +840,46 @@ export default function ApuForm() {
 
     const handleSubmit = async () => {
         if (materials.some(m => !String(m.materialCode || '').trim())) {
-            alert('Hay un material sin código. Selecciona uno del listado o ingresa un código para crearlo nuevo.');
+            await showAlert({
+                title: 'Material incompleto',
+                message: 'Hay un material sin código. Selecciona uno del listado o ingresa un código para crearlo nuevo.',
+                variant: 'warning',
+            });
             return;
         }
         if (equipments.some(e => !String(e.equipmentCode || '').trim())) {
-            alert('Hay un equipo sin código. Selecciona uno del listado o ingresa un código para crearlo nuevo.');
+            await showAlert({
+                title: 'Equipo incompleto',
+                message: 'Hay un equipo sin código. Selecciona uno del listado o ingresa un código para crearlo nuevo.',
+                variant: 'warning',
+            });
             return;
         }
         if (labors.some(l => !String(l.laborCode || '').trim())) {
-            alert('Hay un cargo de mano de obra sin código. Selecciona uno del listado o ingresa un código para crearlo nuevo.');
+            await showAlert({
+                title: 'Mano de obra incompleta',
+                message: 'Hay un cargo de mano de obra sin código. Selecciona uno del listado o ingresa un código para crearlo nuevo.',
+                variant: 'warning',
+            });
             return;
         }
         for (const eq of equipments) {
             if (eq.isNew) {
                 const dep = parseFloat(String(eq.depreciation));
                 if (Number.isNaN(dep) || dep === 0) {
-                    alert(`El factor de depreciación del equipo "${eq.equipmentCode || eq.description}" no puede ser 0.`);
+                    await showAlert({
+                        title: 'Factor de depreciación inválido',
+                        message: `El factor de depreciación del equipo "${eq.equipmentCode || eq.description}" no puede ser 0.`,
+                        variant: 'warning',
+                    });
                     return;
                 }
                 if (dep < 0) {
-                    alert(`El factor de depreciación del equipo "${eq.equipmentCode || eq.description}" debe ser mayor que 0.`);
+                    await showAlert({
+                        title: 'Factor de depreciación inválido',
+                        message: `El factor de depreciación del equipo "${eq.equipmentCode || eq.description}" debe ser mayor que 0.`,
+                        variant: 'warning',
+                    });
                     return;
                 }
             }
@@ -858,21 +888,33 @@ export default function ApuForm() {
         for (const mat of materials) {
             const match = getMaterialCatalogMatch(mat);
             if (match && !isItemCompatibleWithMotorType(match.paraTipoM, processMotorType)) {
-                alert(`El material "${match.code} - ${match.description}" no corresponde a obras de motor ${formatMotorType(processMotorType)} (solo aplica para: ${formatParaTipoMLabels(match.paraTipoM)}).`);
+                await showAlert({
+                    title: 'Material incompatible',
+                    message: `El material "${match.code} - ${match.description}" no corresponde a obras de motor ${formatMotorType(processMotorType)} (solo aplica para: ${formatParaTipoMLabels(match.paraTipoM)}).`,
+                    variant: 'warning',
+                });
                 return;
             }
         }
         for (const eq of equipments) {
             const match = getEquipmentCatalogMatch(eq);
             if (match && !isItemCompatibleWithMotorType(match.paraTipoM, processMotorType)) {
-                alert(`El equipo "${match.code} - ${match.description}" no corresponde a obras de motor ${formatMotorType(processMotorType)} (solo aplica para: ${formatParaTipoMLabels(match.paraTipoM)}).`);
+                await showAlert({
+                    title: 'Equipo incompatible',
+                    message: `El equipo "${match.code} - ${match.description}" no corresponde a obras de motor ${formatMotorType(processMotorType)} (solo aplica para: ${formatParaTipoMLabels(match.paraTipoM)}).`,
+                    variant: 'warning',
+                });
                 return;
             }
         }
         for (const lab of labors) {
             const match = getLaborCatalogMatch(lab);
             if (match && !isItemCompatibleWithMotorType(match.paraTipoM, processMotorType)) {
-                alert(`El cargo "${match.code} - ${match.description}" no corresponde a obras de motor ${formatMotorType(processMotorType)} (solo aplica para: ${formatParaTipoMLabels(match.paraTipoM)}).`);
+                await showAlert({
+                    title: 'Cargo incompatible',
+                    message: `El cargo "${match.code} - ${match.description}" no corresponde a obras de motor ${formatMotorType(processMotorType)} (solo aplica para: ${formatParaTipoMLabels(match.paraTipoM)}).`,
+                    variant: 'warning',
+                });
                 return;
             }
         }
@@ -985,15 +1027,27 @@ export default function ApuForm() {
             // 5. Enviar al Backend
             if (isEditing && editServiceId) {
                 const updated = await apuService.updateService(editServiceId, serviceDTO);
-                alert(`Servicio ${updated.code} actualizado correctamente.`);
+                await showAlert({
+                    title: 'Servicio actualizado',
+                    message: `Servicio ${updated.code} actualizado correctamente.`,
+                    variant: 'success',
+                });
                 navigate(`/apus/servicio/detalle?serviceId=${encodeURIComponent(updated.id)}`);
             } else if (parentProcess) {
                 const created = await apuService.createService(parentProcess.id, serviceDTO);
-                alert(`Servicio ${created.code} generado y guardado exitosamente.`);
+                await showAlert({
+                    title: 'Servicio creado',
+                    message: `Servicio ${created.code} generado y guardado exitosamente.`,
+                    variant: 'success',
+                });
                 navigate(`/apus/detalle?id=${encodeURIComponent(parentProcess.id)}`);
             }
         } catch (error: any) {
-            alert(`Error al ${isEditing ? 'actualizar' : 'crear'} servicio: ` + (error.response?.data?.message || 'Revisa los campos'));
+            await showAlert({
+                title: `Error al ${isEditing ? 'actualizar' : 'crear'} servicio`,
+                message: error.response?.data?.message || 'Revisa los campos',
+                variant: 'error',
+            });
         } finally {
             setIsSaving(false);
         }
