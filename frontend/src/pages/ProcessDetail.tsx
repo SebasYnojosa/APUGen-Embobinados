@@ -6,7 +6,13 @@ import { formatDateTime } from '../utils/dateUtils';
 import { useAuth } from '../context/AuthContext';
 import { useDialog } from '../context/DialogContext';
 import ProcessPrintDocument from '../components/print/ProcessPrintDocument';
-import type { ProcessResponseDTO, ServiceResponseDTO } from '../types';
+import ProcessStatusMenu from '../components/ProcessStatusMenu';
+import {
+    getProcessStatusMeta,
+    getStatusLockConfirmOptions,
+    isLockedProcessStatus,
+} from '../utils/processStatusUtils';
+import type { ProcessResponseDTO, ProcessStatus, ServiceResponseDTO } from '../types';
 
 export default function ProcessDetail() {
     const { canManageProcesses } = useAuth();
@@ -18,6 +24,7 @@ export default function ProcessDetail() {
     const [data, setData] = useState<ProcessResponseDTO | null>(null);
     const [serviceDetails, setServiceDetails] = useState<ServiceResponseDTO[]>([]);
     const [preparingPrint, setPreparingPrint] = useState<boolean>(false);
+    const [updatingStatus, setUpdatingStatus] = useState<boolean>(false);
     const [loading, setLoading] = useState<boolean>(true);
     const [error, setError] = useState<string | null>(null);
 
@@ -40,7 +47,69 @@ export default function ProcessDetail() {
         fetchProcess();
     }, [processId]);
 
+    const handleStatusChange = async (nextStatus: ProcessStatus) => {
+        if (!data || isLockedProcessStatus(data.process.status)) return;
+        if (isLockedProcessStatus(nextStatus)) {
+            const confirmed = await showConfirm(
+                getStatusLockConfirmOptions(nextStatus, data.process.code)
+            );
+            if (!confirmed) return;
+        }
+        try {
+            setUpdatingStatus(true);
+            const updated = await apuService.updateProcessStatus(data.process.id, nextStatus);
+            setData((prev) =>
+                prev
+                    ? {
+                          ...prev,
+                          process: {
+                              ...prev.process,
+                              status: updated.status,
+                              updatedAt: updated.updatedAt,
+                          },
+                      }
+                    : prev
+            );
+        } catch (err: unknown) {
+            const message =
+                (err as { response?: { data?: { message?: string } } })?.response?.data?.message ||
+                'Error al actualizar el estado de la obra.';
+            await showAlert({
+                title: 'Error al cambiar estado',
+                message,
+                variant: 'error',
+            });
+        } finally {
+            setUpdatingStatus(false);
+        }
+    };
+
+    const handleDeleteProcess = async () => {
+        if (!data) return;
+        const confirmed = await showConfirm({
+            title: 'Eliminar obra',
+            message: `¿Estás seguro de eliminar la obra ${data.process.code} y TODOS sus servicios asociados?`,
+            variant: 'error',
+            confirmText: 'Eliminar',
+        });
+        if (!confirmed) return;
+        try {
+            await apuService.deleteProcess(data.process.id);
+            navigate('/apus');
+        } catch (err: unknown) {
+            const message =
+                (err as { response?: { data?: { message?: string } } })?.response?.data?.message ||
+                'Error al eliminar la obra.';
+            await showAlert({
+                title: 'Error al eliminar',
+                message,
+                variant: 'error',
+            });
+        }
+    };
+
     const handleDeleteService = async (serviceId: string, serviceCode: string) => {
+        if (data && isLockedProcessStatus(data.process.status)) return;
         const confirmed = await showConfirm({
             title: 'Eliminar servicio',
             message: `¿Estás seguro de eliminar el servicio ${serviceCode}?`,
@@ -116,6 +185,9 @@ export default function ProcessDetail() {
     }
 
     const { process, services, servicesCount, totalCalculatedPrice, totalProposedPrice } = data;
+    const isLocked = isLockedProcessStatus(process.status);
+    const canEditProcess = canManageProcesses && !isLocked;
+    const statusLabel = getProcessStatusMeta(process.status).label;
 
     return (
         <>
@@ -123,7 +195,17 @@ export default function ProcessDetail() {
             {/* ENCABEZADO DE LA OBRA */}
             <div className="flex flex-col lg:flex-row lg:justify-between lg:items-center gap-4 bg-base-100 p-4 sm:p-6 rounded-box shadow border border-base-200">
                 <div className="min-w-0">
-                    <div className="badge badge-primary mb-2 font-bold">Obra / Proceso</div>
+                    <div className="flex flex-wrap items-center gap-2 mb-2">
+                        <div className="badge badge-primary font-bold">Obra / Proceso</div>
+                        <ProcessStatusMenu
+                            value={process.status}
+                            readOnly={!canEditProcess}
+                            locked={isLocked}
+                            loading={updatingStatus}
+                            size="sm"
+                            onChange={handleStatusChange}
+                        />
+                    </div>
                     <h1 className="text-2xl sm:text-3xl font-bold break-words">{process.code}</h1>
                     <p className="text-base-content/70 text-base sm:text-lg break-words">
                         {process.mainProcess} - <span className="font-semibold text-base-content">{process.company?.name}</span>
@@ -135,7 +217,7 @@ export default function ProcessDetail() {
                 </div>
                 <div className="flex flex-wrap justify-center gap-2.5 sm:gap-3 lg:grid lg:grid-cols-2 lg:gap-2 w-full lg:w-auto shrink-0">
                     <button type="button" className="btn btn-outline btn-sm whitespace-nowrap w-48" onClick={() => navigate('/apus')}>Volver</button>
-                    {canManageProcesses && (
+                    {canEditProcess && (
                         <button
                             type="button"
                             className="btn btn-warning btn-outline btn-sm whitespace-nowrap w-48"
@@ -152,7 +234,7 @@ export default function ProcessDetail() {
                     >
                         {preparingPrint ? 'Preparando PDF...' : '🖨️ Imprimir Obra / PDF'}
                     </button>
-                    {canManageProcesses && (
+                    {canEditProcess && (
                         <Link
                             to={`/apus/servicio/nuevo?processId=${encodeURIComponent(process.id)}`}
                             className="btn btn-primary btn-sm whitespace-nowrap w-48"
@@ -160,8 +242,25 @@ export default function ProcessDetail() {
                             + Agregar Servicio
                         </Link>
                     )}
+                    {canManageProcesses && isLocked && (
+                        <button
+                            type="button"
+                            className="btn btn-error btn-outline btn-sm whitespace-nowrap w-48"
+                            onClick={handleDeleteProcess}
+                        >
+                            Eliminar Obra
+                        </button>
+                    )}
                 </div>
             </div>
+
+            {isLocked && (
+                <div className="alert alert-warning shadow-sm text-sm">
+                    <span>
+                        Esta obra está en estado <strong>{statusLabel}</strong> y se encuentra bloqueada. No se puede editar, cambiar de estado ni modificar sus servicios; solo puede ser eliminada.
+                    </span>
+                </div>
+            )}
 
             {/* ESPECIFICACIONES DEL EQUIPO */}
             <div className="bg-base-100 p-4 sm:p-6 rounded-box shadow border border-base-200 print:shadow-none">
@@ -196,7 +295,7 @@ export default function ProcessDetail() {
                     <h3 className="text-lg font-bold">
                         Servicios de la Obra ({servicesCount})
                     </h3>
-                    {canManageProcesses && (
+                    {canEditProcess && (
                         <Link
                             to={`/apus/servicio/nuevo?processId=${encodeURIComponent(process.id)}`}
                             className="btn btn-primary btn-sm whitespace-nowrap w-48 print:hidden"
@@ -210,7 +309,7 @@ export default function ProcessDetail() {
                 <div className="lg:hidden print:hidden space-y-3">
                     {services.length === 0 ? (
                         <div className="text-center py-8 text-sm text-base-content/60">
-                            {canManageProcesses ? (
+                            {canEditProcess ? (
                                 <>Esta obra aún no tiene servicios registrados. Haz clic en <strong>+ Agregar Servicio</strong> para crear el primero.</>
                             ) : (
                                 'Esta obra aún no tiene servicios registrados.'
@@ -252,7 +351,7 @@ export default function ProcessDetail() {
                                         >
                                             Detalle
                                         </Link>
-                                        {canManageProcesses && (
+                                        {canEditProcess && (
                                             <>
                                                 <Link
                                                     to={`/apus/servicio/editar?serviceId=${encodeURIComponent(srv.id)}`}
@@ -293,7 +392,7 @@ export default function ProcessDetail() {
                         {services.length === 0 ? (
                             <tr>
                                 <td colSpan={6} className="text-center py-8 text-base-content/60">
-                                    {canManageProcesses ? (
+                                    {canEditProcess ? (
                                         <>Esta obra aún no tiene servicios registrados. Haz clic en <strong>+ Agregar Servicio</strong> para crear el primero.</>
                                     ) : (
                                         'Esta obra aún no tiene servicios registrados.'
@@ -321,7 +420,7 @@ export default function ProcessDetail() {
                                             >
                                                 Detalle
                                             </Link>
-                                            {canManageProcesses && (
+                                            {canEditProcess && (
                                                 <>
                                                     <Link
                                                         to={`/apus/servicio/editar?serviceId=${encodeURIComponent(srv.id)}`}

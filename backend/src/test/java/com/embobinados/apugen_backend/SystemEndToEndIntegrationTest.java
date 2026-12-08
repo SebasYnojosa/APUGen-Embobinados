@@ -452,9 +452,28 @@ class SystemEndToEndIntegrationTest {
             processId = procNode.get("id").asText();
             assertUuid(processId, "Process.id");
             assertEquals(procCode, procNode.get("code").asText());
+            assertEquals("en espera", procNode.get("status").asText());
 
             // Código duplicado de proceso debe rechazarse
             assertEquals(400, sendJson("POST", "/api/apus", token, procBody).statusCode());
+
+            // Estado inválido o distinto de "en espera" en creación, y estado inválido en PATCH, deben rechazarse (400)
+            String invalidStatusProcBody = String.format(
+                    "{\"code\":\"QA-INV-%s\",\"companyId\":\"%s\",\"mainProcess\":\"Estado Inválido\",\"status\":\"cancelado\"}",
+                    suffix, companyId
+            );
+            String approvedOnCreateProcBody = String.format(
+                    "{\"code\":\"QA-APR-%s\",\"companyId\":\"%s\",\"mainProcess\":\"Aprobado Al Crear\",\"status\":\"aprobado\"}",
+                    suffix, companyId
+            );
+            String expiredOnCreateProcBody = String.format(
+                    "{\"code\":\"QA-VEN-%s\",\"companyId\":\"%s\",\"mainProcess\":\"Vencido Al Crear\",\"status\":\"vencido\"}",
+                    suffix, companyId
+            );
+            assertEquals(400, sendJson("POST", "/api/apus", token, invalidStatusProcBody).statusCode());
+            assertEquals(400, sendJson("POST", "/api/apus", token, approvedOnCreateProcBody).statusCode());
+            assertEquals(400, sendJson("POST", "/api/apus", token, expiredOnCreateProcBody).statusCode());
+            assertEquals(400, sendJson("PATCH", "/api/apus/estado?id=" + encode(processId), token, "{\"status\":\"cancelado\"}").statusCode());
 
             // Búsqueda por código y búsqueda sin acentos
             assertEquals(200, sendJson("GET", "/api/apus/porCodigo?code=" + encode(procCode), token, null).statusCode());
@@ -497,17 +516,20 @@ class SystemEndToEndIntegrationTest {
             JsonNode srv2 = mapper.readTree(srv2Resp.body());
             assertEquals(procCode + "-1", srv2.get("code").asText());
 
-            // Cambiar código de la obra -> cascada en códigos de servicios hijos
+            // Cambiar código de la obra (sigue en "en espera") -> cascada en códigos de servicios hijos
             String newProcCode = "QAN-" + suffix;
             String procUpdBody = String.format(
-                    "{\"code\":\"%s\",\"companyId\":\"%s\",\"mainProcess\":\"Rebobinado Eléctrico QA\",\"power\":\"%s\",\"tipoM\":\"pequeño\",\"serial\":\"SN-%s\",\"brand\":\"%s\",\"location\":\"Taller Central\"}",
+                    "{\"code\":\"%s\",\"companyId\":\"%s\",\"mainProcess\":\"Rebobinado Eléctrico QA\",\"power\":\"%s\",\"tipoM\":\"pequeño\",\"serial\":\"SN-%s\",\"brand\":\"%s\",\"location\":\"Taller Central\",\"status\":\"en espera\"}",
                     newProcCode, companyId, powerName, suffix, brandName
             );
-            assertEquals(200, sendJson("PUT", "/api/apus?id=" + encode(processId), token, procUpdBody).statusCode());
+            HttpResponse<String> procUpdResp = sendJson("PUT", "/api/apus?id=" + encode(processId), token, procUpdBody);
+            assertEquals(200, procUpdResp.statusCode(), procUpdResp.body());
+            assertEquals("en espera", mapper.readTree(procUpdResp.body()).get("status").asText());
 
             HttpResponse<String> procDetailResp = sendJson("GET", "/api/apus/porId?id=" + encode(processId), token, null);
             assertEquals(200, procDetailResp.statusCode());
             JsonNode procDetail = mapper.readTree(procDetailResp.body());
+            assertEquals("en espera", procDetail.get("process").get("status").asText());
             List<String> childCodes = new ArrayList<>();
             procDetail.get("services").forEach(n -> childCodes.add(n.get("code").asText()));
             assertEquals(List.of(newProcCode + "-0", newProcCode + "-1"), childCodes);
@@ -529,8 +551,54 @@ class SystemEndToEndIntegrationTest {
             assertEquals(0, new BigDecimal("200.00").compareTo(srv1Upd.get("materialUnitCost").decimalValue()));
             assertEquals(0, new BigDecimal("363.00").compareTo(srv1Upd.get("calculatedUnitPrice").decimalValue()));
 
-            // Eliminar servicio #2 y luego el proceso completo (cascadea servicios restantes)
+            // Eliminar servicio #2 mientras la obra sigue "en espera"
             assertEquals(204, sendJson("DELETE", "/api/apus/servicios?serviceId=" + encode(srv2.get("id").asText()), token, null).statusCode());
+
+            // Aprobar la obra -> bloquea toda edición de la obra, cambio de estado y mutaciones de servicios
+            HttpResponse<String> approveResp = sendJson("PATCH", "/api/apus/estado?id=" + encode(processId), token, "{\"status\":\"aprobado\"}");
+            assertEquals(200, approveResp.statusCode(), approveResp.body());
+            assertEquals("aprobado", mapper.readTree(approveResp.body()).get("status").asText());
+
+            HttpResponse<String> searchApprovedResp = sendJson("GET", "/api/apus/buscar?status=aprobado", token, null);
+            assertEquals(200, searchApprovedResp.statusCode());
+            assertTrue(searchApprovedResp.body().contains(processId));
+
+            HttpResponse<String> searchExpiredResp = sendJson("GET", "/api/apus/buscar?status=vencido&mainProcess=" + encode("Rebobinado Eléctrico QA"), token, null);
+            assertEquals(200, searchExpiredResp.statusCode());
+            assertFalse(searchExpiredResp.body().contains(processId));
+
+            // Bloqueo total de edición en estado "aprobado"
+            assertEquals(400, sendJson("PUT", "/api/apus?id=" + encode(processId), token, procUpdBody).statusCode());
+            assertEquals(400, sendJson("PATCH", "/api/apus/estado?id=" + encode(processId), token, "{\"status\":\"en espera\"}").statusCode());
+            assertEquals(400, sendJson("PATCH", "/api/apus/estado?id=" + encode(processId), token, "{\"status\":\"vencido\"}").statusCode());
+            assertEquals(400, sendJson("POST", "/api/apus/servicios?processId=" + encode(processId), token,
+                    "{\"description\":\"No permitido\",\"itemQuantity\":1,\"performance\":1,\"socialLawsPercentage\":0.25,\"adminPercentage\":0.10,\"utilityContingencyPercentage\":0.20,\"materials\":[],\"equipments\":[],\"labors\":[]}").statusCode());
+            assertEquals(400, sendJson("PUT", "/api/apus/servicios?serviceId=" + encode(srv1Id), token, srv1UpdBody).statusCode());
+            assertEquals(400, sendJson("DELETE", "/api/apus/servicios?serviceId=" + encode(srv1Id), token, null).statusCode());
+
+            // Eliminar la obra aprobada SÍ debe estar permitido (204)
+            assertEquals(204, sendJson("DELETE", "/api/apus?id=" + encode(processId), token, null).statusCode());
+            processId = null;
+
+            // Validar bloqueo equivalente para estado "vencido"
+            String expProcBody = String.format(
+                    "{\"code\":\"QAV-%s\",\"companyId\":\"%s\",\"mainProcess\":\"Obra Vencida QA\",\"power\":\"%s\",\"tipoM\":\"pequeño\"}",
+                    suffix, companyId, powerName
+            );
+            HttpResponse<String> expProcResp = sendJson("POST", "/api/apus", token, expProcBody);
+            assertEquals(200, expProcResp.statusCode(), expProcResp.body());
+            processId = mapper.readTree(expProcResp.body()).get("id").asText();
+
+            HttpResponse<String> expireResp = sendJson("PATCH", "/api/apus/estado?id=" + encode(processId), token, "{\"status\":\"vencido\"}");
+            assertEquals(200, expireResp.statusCode(), expireResp.body());
+            assertEquals("vencido", mapper.readTree(expireResp.body()).get("status").asText());
+
+            assertEquals(400, sendJson("PUT", "/api/apus?id=" + encode(processId), token, expProcBody).statusCode());
+            assertEquals(400, sendJson("PATCH", "/api/apus/estado?id=" + encode(processId), token, "{\"status\":\"aprobado\"}").statusCode());
+            assertEquals(400, sendJson("POST", "/api/apus/servicios?processId=" + encode(processId), token,
+                    "{\"description\":\"No permitido vencido\",\"itemQuantity\":1,\"performance\":1,\"socialLawsPercentage\":0.25,\"adminPercentage\":0.10,\"utilityContingencyPercentage\":0.20,\"materials\":[],\"equipments\":[],\"labors\":[]}").statusCode());
+
+            // Eliminar la obra vencida SÍ debe estar permitido (204)
             assertEquals(204, sendJson("DELETE", "/api/apus?id=" + encode(processId), token, null).statusCode());
             processId = null;
         } finally {
@@ -659,6 +727,7 @@ class SystemEndToEndIntegrationTest {
             // 4. CATALOG_EDITOR NO puede crear, editar ni eliminar procesos ni servicios (403 Forbidden)
             assertEquals(403, sendJson("POST", "/api/apus", editorToken, procBody).statusCode());
             assertEquals(403, sendJson("PUT", "/api/apus?id=" + encode(processId), editorToken, procBody).statusCode());
+            assertEquals(403, sendJson("PATCH", "/api/apus/estado?id=" + encode(processId), editorToken, "{\"status\":\"aprobado\"}").statusCode());
             assertEquals(403, sendJson("DELETE", "/api/apus?id=" + encode(processId), editorToken, null).statusCode());
 
             String srvBody = "{\"description\":\"Intento Servicio CE\",\"itemQuantity\":1,\"performance\":1,\"socialLawsPercentage\":0.25,\"adminPercentage\":0.10,\"utilityContingencyPercentage\":0.20,\"materials\":[],\"equipments\":[],\"labors\":[]}";

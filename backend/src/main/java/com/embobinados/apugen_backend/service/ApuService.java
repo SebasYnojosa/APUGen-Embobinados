@@ -6,6 +6,7 @@ import com.embobinados.apugen_backend.entity.*;
 import com.embobinados.apugen_backend.entity.Process;
 import com.embobinados.apugen_backend.repository.*;
 import com.embobinados.apugen_backend.utilz.MotorTypeUtil;
+import com.embobinados.apugen_backend.utilz.ProcessStatusUtil;
 import com.embobinados.apugen_backend.utilz.StringUtilz;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
@@ -54,6 +55,11 @@ public class ApuService {
         process.setTipoM(normalizeAndValidateMotorType(process.getTipoM()));
         process.setPower(resolveOrCreatePower(process.getPower()));
         process.setBrand(resolveOrCreateBrand(process.getBrand()));
+        String requestedStatus = ProcessStatusUtil.normalizeAndValidate(process.getStatus());
+        if (!ProcessStatusUtil.DEFAULT_STATUS.equals(requestedStatus)) {
+            throw new RuntimeException("Toda obra nueva debe crearse en estado 'en espera'. Solo puedes cambiar el estado una vez creada la obra.");
+        }
+        process.setStatus(ProcessStatusUtil.DEFAULT_STATUS);
 
         return processRepository.save(process);
     }
@@ -107,6 +113,7 @@ public class ApuService {
             String serial,
             String brand,
             String location,
+            String status,
             boolean exactMatch
     ) {
         companyId = StringUtilz.prepararFiltro(companyId, exactMatch);
@@ -117,9 +124,10 @@ public class ApuService {
         serial = StringUtilz.prepararFiltro(serial, exactMatch);
         brand = StringUtilz.prepararFiltro(brand, exactMatch);
         location = StringUtilz.prepararFiltro(location, exactMatch);
+        String normalizedStatus = ProcessStatusUtil.normalizeFilter(status);
 
         List<Process> results = processRepository.searchApus(
-                companyId, companyName, mainProcess, description, power, serial, brand, location
+                companyId, companyName, mainProcess, description, power, serial, brand, location, normalizedStatus
         );
         results.forEach(p -> sortServicesBySequence(p.getServices(), p.getCode()));
         return results;
@@ -129,6 +137,7 @@ public class ApuService {
     public Process updateProcess(String id, Process updatedData) {
         Process existing = processRepository.findById(id)
                 .orElseThrow(() -> new RuntimeException("No se encontró el proceso con el ID: " + id));
+        ensureProcessIsEditable(existing);
 
         String oldCode = existing.getCode();
         String cleanCode = validateProcessCode(updatedData.getCode());
@@ -150,6 +159,10 @@ public class ApuService {
         existing.setSerial(updatedData.getSerial());
         existing.setBrand(resolveOrCreateBrand(updatedData.getBrand()));
         existing.setLocation(updatedData.getLocation());
+        String statusToApply = updatedData.getStatus() != null && !updatedData.getStatus().isBlank()
+                ? updatedData.getStatus()
+                : existing.getStatus();
+        existing.setStatus(ProcessStatusUtil.normalizeAndValidate(statusToApply));
         existing.touchUpdatedAt();
 
         if (!oldCode.equals(cleanCode)) {
@@ -157,6 +170,28 @@ public class ApuService {
         }
 
         return processRepository.save(existing);
+    }
+
+    @Transactional
+    public Process updateProcessStatus(String id, String rawStatus) {
+        if (rawStatus == null || rawStatus.isBlank()) {
+            throw new RuntimeException("El estado de la obra es obligatorio. Debe ser aprobado, en espera o vencido.");
+        }
+        Process existing = processRepository.findById(id)
+                .orElseThrow(() -> new RuntimeException("No se encontró el proceso con el ID: " + id));
+        ensureProcessIsEditable(existing);
+        existing.setStatus(ProcessStatusUtil.normalizeAndValidate(rawStatus));
+        existing.touchUpdatedAt();
+        return processRepository.save(existing);
+    }
+
+    private void ensureProcessIsEditable(Process process) {
+        if (process != null && ProcessStatusUtil.isLockedStatus(process.getStatus())) {
+            throw new RuntimeException(
+                    "La obra '" + process.getCode() + "' está en estado '" + process.getStatus()
+                            + "' y se encuentra bloqueada. No puede editarse ni cambiar de estado; solo puede eliminarse."
+            );
+        }
     }
 
     private void updateChildServiceCodesForProcess(Process process, String oldCode, String newCode) {
@@ -256,6 +291,7 @@ public class ApuService {
     ) {
         Process parentProcess = processRepository.findById(processId)
                 .orElseThrow(() -> new RuntimeException("No se encontró el proceso padre con el ID: " + processId));
+        ensureProcessIsEditable(parentProcess);
 
         List<ServiceMaterial> safeMaterials = materials != null ? materials : Collections.emptyList();
         List<ServiceEquipment> safeEquipments = equipments != null ? equipments : Collections.emptyList();
@@ -333,6 +369,7 @@ public class ApuService {
     ) {
         ProcessService existing = processServiceRepository.findById(serviceId)
                 .orElseThrow(() -> new RuntimeException("No se encontró el servicio con el ID: " + serviceId));
+        ensureProcessIsEditable(existing.getProcess());
 
         List<ServiceMaterial> safeMaterials = newMaterials != null ? newMaterials : Collections.emptyList();
         List<ServiceEquipment> safeEquipments = newEquipments != null ? newEquipments : Collections.emptyList();
@@ -367,6 +404,7 @@ public class ApuService {
                 .orElseThrow(() -> new RuntimeException("No se puede eliminar: No se encontró ningún servicio con el ID " + serviceId));
 
         Process parent = existing.getProcess();
+        ensureProcessIsEditable(parent);
         if (parent != null) {
             if (parent.getServices() != null) {
                 parent.getServices().remove(existing);

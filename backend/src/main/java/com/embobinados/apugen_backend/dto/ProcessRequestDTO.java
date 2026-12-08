@@ -12,4 +12,5 @@ public class ProcessRequestDTO {
     private String serial;
     private String brand;
     private String location;
+    private String status;
 }

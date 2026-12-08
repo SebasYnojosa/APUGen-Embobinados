@@ -1,5 +1,6 @@
 package com.embobinados.apugen_backend.entity;
 
+import com.embobinados.apugen_backend.utilz.ProcessStatusUtil;
 import jakarta.persistence.*;
 import lombok.AllArgsConstructor;
 import lombok.Data;
@@ -44,6 +45,9 @@ public class Process extends AuditableEntity {
 
     @Column(length = 100)
     private String location;
+
+    @Column(name = "status", length = 20)
+    private String status = ProcessStatusUtil.DEFAULT_STATUS; // "aprobado", "en espera", "vencido"
 
     @OneToMany(mappedBy = "process", cascade = CascadeType.ALL, orphanRemoval = true)
     private List<ProcessService> services = new ArrayList<>();

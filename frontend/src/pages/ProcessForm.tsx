@@ -3,10 +3,18 @@ import { useNavigate, useSearchParams } from 'react-router-dom';
 import { catalogService } from '../services/catalogServices';
 import { apuService } from '../services/apuServices';
 import { MOTOR_TYPE_OPTIONS } from '../utils/codificationUtils';
+import {
+    DEFAULT_PROCESS_STATUS,
+    getProcessStatusMeta,
+    getStatusLockConfirmOptions,
+    isLockedProcessStatus,
+    normalizeProcessStatus,
+} from '../utils/processStatusUtils';
+import ProcessStatusMenu from '../components/ProcessStatusMenu';
 import QuickBrandButton from '../components/QuickBrandButton';
 import QuickPowerButton from '../components/QuickPowerButton';
 import { useDialog } from '../context/DialogContext';
-import type { Brand, Company, MotorType, Power } from '../types';
+import type { Brand, Company, MotorType, Power, ProcessStatus } from '../types';
 
 const normalizeText = (text: string) =>
     text.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().trim();
@@ -23,7 +31,7 @@ const extractApiErrorMessage = (error: unknown, fallback: string): string => {
 
 export default function ProcessForm() {
     const navigate = useNavigate();
-    const { showAlert } = useDialog();
+    const { showAlert, showConfirm } = useDialog();
     const [searchParams] = useSearchParams();
 
     const editProcessId = searchParams.get('id');
@@ -60,6 +68,7 @@ export default function ProcessForm() {
         serial: '',
         brand: '',
         location: '',
+        status: DEFAULT_PROCESS_STATUS as ProcessStatus,
     });
 
     const [originalHeader, setOriginalHeader] = useState<typeof header | null>(null);
@@ -110,6 +119,17 @@ export default function ProcessForm() {
                 const data = await apuService.getProcessById(editProcessId);
                 const p = data.process;
 
+                if (isLockedProcessStatus(p.status)) {
+                    const statusLabel = getProcessStatusMeta(p.status).label;
+                    await showAlert({
+                        title: 'Obra bloqueada',
+                        message: `La obra ${p.code} está en estado "${statusLabel}" y no puede ser editada. Solo puede eliminarse.`,
+                        variant: 'warning',
+                    });
+                    navigate(`/apus/detalle?id=${encodeURIComponent(p.id)}`, { replace: true });
+                    return;
+                }
+
                 const loaded = {
                     code: p.code,
                     companyId: p.company?.id || '',
@@ -122,6 +142,7 @@ export default function ProcessForm() {
                     serial: p.serial || '',
                     brand: p.brand || '',
                     location: p.location || '',
+                    status: normalizeProcessStatus(p.status),
                 };
 
                 setHeader(loaded);
@@ -437,6 +458,12 @@ export default function ProcessForm() {
             focusElement('input-companyCode');
             return;
         }
+        if (isEditing && isLockedProcessStatus(header.status)) {
+            const confirmed = await showConfirm(
+                getStatusLockConfirmOptions(header.status, header.code.trim())
+            );
+            if (!confirmed) return;
+        }
         try {
             setIsSaving(true);
 
@@ -466,6 +493,7 @@ export default function ProcessForm() {
                 serial: header.serial,
                 brand: header.brand.trim(),
                 location: header.location,
+                status: isEditing ? header.status : DEFAULT_PROCESS_STATUS,
             };
 
             if (isEditing && editProcessId) {
@@ -570,7 +598,7 @@ export default function ProcessForm() {
                             autoFocus={!isEditing}
                         />
                     </div>
-                    <div className="form-control sm:col-span-2 lg:col-span-3">
+                    <div className={`form-control sm:col-span-2 ${isEditing ? 'lg:col-span-2' : 'lg:col-span-3'}`}>
                         <label className="label"><span className="label-text font-bold">Proceso Principal*</span></label>
                         <input
                             id="input-mainProcess"
@@ -584,6 +612,23 @@ export default function ProcessForm() {
                             required
                         />
                     </div>
+                    {isEditing && (
+                        <div className="form-control sm:col-span-3 lg:col-span-1">
+                            <label className="label" htmlFor="input-status">
+                                <span className="label-text font-bold">Estado*</span>
+                            </label>
+                            <ProcessStatusMenu
+                                id="input-status"
+                                value={header.status}
+                                onChange={(nextStatus) =>
+                                    setHeader((prev) => ({ ...prev, status: nextStatus }))
+                                }
+                                size="md"
+                                fullWidth
+                                highlightClass={getHeaderHighlight('status')}
+                            />
+                        </div>
+                    )}
 
                     <div className="form-control sm:col-span-1">
                         <label className="label"><span className="label-text font-bold">Empresa (Código)*</span></label>

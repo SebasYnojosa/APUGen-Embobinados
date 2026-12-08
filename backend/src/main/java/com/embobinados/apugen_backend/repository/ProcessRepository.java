@@ -32,6 +32,7 @@ public interface ProcessRepository extends JpaRepository<Process, String> {
       AND (:serial IS NULL OR normalizar(p.serial) LIKE normalizar(cast(:serial as String)))
       AND (:brand IS NULL OR normalizar(p.brand) LIKE normalizar(cast(:brand as String)))
       AND (:location IS NULL OR normalizar(p.location) LIKE normalizar(cast(:location as String)))
+      AND (:status IS NULL OR normalizar(p.status) LIKE normalizar(cast(:status as String)))
 """)
     List<Process> searchApus(
             @Param("companyId") String companyId,
@@ -41,6 +42,7 @@ public interface ProcessRepository extends JpaRepository<Process, String> {
             @Param("power") String power,
             @Param("serial") String serial,
             @Param("brand") String brand,
-            @Param("location") String location
+            @Param("location") String location,
+            @Param("status") String status
     );
 }

@@ -2,6 +2,7 @@ package com.embobinados.apugen_backend.controllers;
 
 import com.embobinados.apugen_backend.dto.ProcessRequestDTO;
 import com.embobinados.apugen_backend.dto.ProcessResponseDTO;
+import com.embobinados.apugen_backend.dto.ProcessStatusRequestDTO;
 import com.embobinados.apugen_backend.dto.ServiceRequestDTO;
 import com.embobinados.apugen_backend.dto.ServiceResponseDTO;
 import com.embobinados.apugen_backend.entity.*;
@@ -62,10 +63,11 @@ public class ApuController {
             @RequestParam(required = false) String serial,
             @RequestParam(required = false) String brand,
             @RequestParam(required = false) String location,
+            @RequestParam(required = false) String status,
             @RequestParam(defaultValue = "false") boolean exactMatch
     ) {
         List<Process> resultados = apuService.searchProcesses(
-                companyId, companyName, mainProcess, description, power, serial, brand, location, exactMatch
+                companyId, companyName, mainProcess, description, power, serial, brand, location, status, exactMatch
         );
         return ResponseEntity.ok(resultados);
     }
@@ -77,6 +79,14 @@ public class ApuController {
     ) {
         Process processData = mapProcessDto(dto);
         return ResponseEntity.ok(apuService.updateProcess(id, processData));
+    }
+
+    @PatchMapping("/estado")
+    public ResponseEntity<Process> actualizarEstadoProceso(
+            @RequestParam("id") String id,
+            @RequestBody ProcessStatusRequestDTO dto
+    ) {
+        return ResponseEntity.ok(apuService.updateProcessStatus(id, dto != null ? dto.getStatus() : null));
     }
 
     @DeleteMapping
@@ -154,6 +164,7 @@ public class ApuController {
         process.setSerial(dto.getSerial());
         process.setBrand(dto.getBrand());
         process.setLocation(dto.getLocation());
+        process.setStatus(dto.getStatus());
 
         Company company = new Company();
         company.setId(dto.getCompanyId());

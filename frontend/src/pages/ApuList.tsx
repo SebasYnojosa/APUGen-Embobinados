@@ -3,11 +3,18 @@ import { Link } from 'react-router-dom';
 import { apuService } from '../services/apuServices';
 import { formatMotorType } from '../utils/codificationUtils';
 import { formatDateTime } from '../utils/dateUtils';
+import {
+    PROCESS_STATUS_OPTIONS,
+    getStatusLockConfirmOptions,
+    isLockedProcessStatus,
+    normalizeProcessStatus,
+} from '../utils/processStatusUtils';
+import ProcessStatusMenu from '../components/ProcessStatusMenu';
 import QuickBrandButton from '../components/QuickBrandButton';
 import QuickPowerButton from '../components/QuickPowerButton';
 import { useAuth } from '../context/AuthContext';
 import { useDialog } from '../context/DialogContext';
-import type { Process } from '../types';
+import type { Process, ProcessStatus } from '../types';
 
 export default function ApuList() {
     const { canManageProcesses } = useAuth();
@@ -16,6 +23,8 @@ export default function ApuList() {
     const [loading, setLoading] = useState<boolean>(true);
     const [error, setError] = useState<string | null>(null);
     const [activeQuickCreate, setActiveQuickCreate] = useState<'power' | 'brand' | null>(null);
+    const [statusFilter, setStatusFilter] = useState<'all' | ProcessStatus>('all');
+    const [updatingStatusId, setUpdatingStatusId] = useState<string | null>(null);
 
     const fetchProcesses = async () => {
         try {
@@ -33,6 +42,38 @@ export default function ApuList() {
     useEffect(() => {
         fetchProcesses();
     }, []);
+
+    const handleStatusChange = async (proc: Process, nextStatus: ProcessStatus) => {
+        if (isLockedProcessStatus(proc.status)) return;
+        if (isLockedProcessStatus(nextStatus)) {
+            const confirmed = await showConfirm(
+                getStatusLockConfirmOptions(nextStatus, proc.code)
+            );
+            if (!confirmed) return;
+        }
+        try {
+            setUpdatingStatusId(proc.id);
+            const updated = await apuService.updateProcessStatus(proc.id, nextStatus);
+            setProcesses((prev) =>
+                prev.map((item) =>
+                    item.id === proc.id
+                        ? { ...item, status: updated.status, updatedAt: updated.updatedAt }
+                        : item
+                )
+            );
+        } catch (err: unknown) {
+            const message =
+                (err as { response?: { data?: { message?: string } } })?.response?.data?.message ||
+                'Error al actualizar el estado de la obra.';
+            await showAlert({
+                title: 'Error al cambiar estado',
+                message,
+                variant: 'error',
+            });
+        } finally {
+            setUpdatingStatusId(null);
+        }
+    };
 
     const handleDelete = async (proc: Process) => {
         const confirmed = await showConfirm({
@@ -66,9 +107,23 @@ export default function ApuList() {
             .filter(Boolean)
             .join(' / ') || 'N/A';
 
+    const statusCounts: Record<ProcessStatus, number> = {
+        aprobado: 0,
+        'en espera': 0,
+        vencido: 0,
+    };
+    for (const proc of processes) {
+        statusCounts[normalizeProcessStatus(proc.status)] += 1;
+    }
+
+    const visibleProcesses =
+        statusFilter === 'all'
+            ? processes
+            : processes.filter((proc) => normalizeProcessStatus(proc.status) === statusFilter);
+
     return (
         <div className="p-4 sm:p-6 bg-base-100 rounded-box shadow max-w-7xl mx-auto border border-base-200">
-            <div className="flex flex-col lg:flex-row lg:items-start lg:justify-between gap-4 mb-3 lg:mb-6">
+            <div className="flex flex-col lg:flex-row lg:items-start lg:justify-between gap-4 mb-3 lg:mb-5">
                 <div className="min-w-0">
                     <h1 className="text-xl sm:text-2xl font-bold">Listado de Procesos (Obras)</h1>
                     <p className="text-sm text-base-content/70">
@@ -102,19 +157,62 @@ export default function ApuList() {
                 </div>
             </div>
 
+            {/* FILTRO POR ESTADO DE OBRA */}
+            <div className="flex flex-wrap items-center gap-2 mb-4 pb-3 border-b border-base-200">
+                <span className="text-xs font-semibold uppercase tracking-wide text-base-content/60 mr-1">
+                    Estado:
+                </span>
+                <button
+                    type="button"
+                    onClick={() => setStatusFilter('all')}
+                    className={`btn btn-xs rounded-full ${
+                        statusFilter === 'all' ? 'btn-neutral' : 'btn-ghost border border-base-300'
+                    }`}
+                >
+                    Todos ({processes.length})
+                </button>
+                {PROCESS_STATUS_OPTIONS.map((opt) => {
+                    const active = statusFilter === opt.value;
+                    return (
+                        <button
+                            key={opt.value}
+                            type="button"
+                            onClick={() => setStatusFilter(opt.value)}
+                            className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full border text-xs font-semibold transition-colors cursor-pointer ${
+                                active ? opt.filterActiveClass : opt.filterInactiveClass
+                            }`}
+                        >
+                            <span
+                                className={`w-2 h-2 rounded-full shrink-0 ${
+                                    active ? 'bg-current opacity-90' : opt.dotClass
+                                }`}
+                            />
+                            <span>
+                                {opt.label} ({statusCounts[opt.value]})
+                            </span>
+                        </button>
+                    );
+                })}
+            </div>
+
             {error && <div className="alert alert-error mb-4 shadow-sm"><span>{error}</span></div>}
 
             {/* VISTA EN TARJETAS PARA PANTALLAS PEQUEÑAS / MEDIANAS (< lg) */}
             <div className="lg:hidden space-y-3">
                 {loading ? (
                     <div className="text-center py-8 text-base-content/70">Cargando procesos...</div>
-                ) : processes.length === 0 ? (
-                    <div className="text-center py-8 text-base-content/70">No hay procesos registrados.</div>
+                ) : visibleProcesses.length === 0 ? (
+                    <div className="text-center py-8 text-base-content/70">
+                        {processes.length === 0
+                            ? 'No hay procesos registrados.'
+                            : 'No hay procesos con el estado seleccionado.'}
+                    </div>
                 ) : (
-                    processes.map((proc) => {
+                    visibleProcesses.map((proc) => {
                         const servicesCount = proc.services?.length || 0;
                         const totalProposed = getTotalProposed(proc);
                         const specSummary = buildSpecSummary(proc);
+                        const isLocked = isLockedProcessStatus(proc.status);
 
                         return (
                             <article
@@ -127,6 +225,14 @@ export default function ApuList() {
                                             <span className="font-bold text-base break-all">
                                                 {proc.code}
                                             </span>
+                                            <ProcessStatusMenu
+                                                value={proc.status}
+                                                readOnly={!canManageProcesses || isLocked}
+                                                locked={isLocked}
+                                                loading={updatingStatusId === proc.id}
+                                                size="xs"
+                                                onChange={(next) => handleStatusChange(proc, next)}
+                                            />
                                             <span className="badge badge-neutral badge-sm">
                                                 {servicesCount} {servicesCount === 1 ? 'servicio' : 'servicios'}
                                             </span>
@@ -173,12 +279,14 @@ export default function ApuList() {
                                         </Link>
                                         {canManageProcesses && (
                                             <>
-                                                <Link
-                                                    to={`/apus/editar?id=${encodeURIComponent(proc.id)}`}
-                                                    className="btn btn-xs btn-outline btn-warning whitespace-nowrap w-20"
-                                                >
-                                                    Editar
-                                                </Link>
+                                                {!isLocked && (
+                                                    <Link
+                                                        to={`/apus/editar?id=${encodeURIComponent(proc.id)}`}
+                                                        className="btn btn-xs btn-outline btn-warning whitespace-nowrap w-20"
+                                                    >
+                                                        Editar
+                                                    </Link>
+                                                )}
                                                 <button
                                                     type="button"
                                                     className="btn btn-xs btn-outline btn-error whitespace-nowrap w-20"
@@ -205,38 +313,52 @@ export default function ApuList() {
                         <th>Empresa</th>
                         <th>Proceso Principal</th>
                         <th title="Marca / Potencia / Tipo">Equipo</th>
+                        <th className="text-center whitespace-nowrap">Estado</th>
                         <th className="text-center whitespace-nowrap">Servicios</th>
                         <th className="text-right whitespace-nowrap">Total</th>
-                        <th className="whitespace-nowrap">Fechas</th>
                         <th className="text-center whitespace-nowrap">Acciones</th>
+                        <th className="whitespace-nowrap">Fechas</th>
                     </tr>
                     </thead>
                     <tbody>
                     {loading ? (
-                        <tr><td colSpan={8} className="text-center py-6">Cargando procesos...</td></tr>
-                    ) : processes.length === 0 ? (
-                        <tr><td colSpan={8} className="text-center py-6">No hay procesos registrados.</td></tr>
+                        <tr><td colSpan={9} className="text-center py-6">Cargando procesos...</td></tr>
+                    ) : visibleProcesses.length === 0 ? (
+                        <tr>
+                            <td colSpan={9} className="text-center py-6">
+                                {processes.length === 0
+                                    ? 'No hay procesos registrados.'
+                                    : 'No hay procesos con el estado seleccionado.'}
+                            </td>
+                        </tr>
                     ) : (
-                        processes.map((proc) => {
+                        visibleProcesses.map((proc) => {
                             const servicesCount = proc.services?.length || 0;
                             const totalProposed = getTotalProposed(proc);
                             const specSummary = buildSpecSummary(proc);
+                            const isLocked = isLockedProcessStatus(proc.status);
 
                             return (
                                 <tr key={proc.id}>
                                     <td className="font-semibold whitespace-nowrap">{proc.code}</td>
                                     <td className="max-w-36 break-words">{proc.company?.name || proc.company?.code}</td>
                                     <td className="max-w-52 break-words">{proc.mainProcess}</td>
-                                    <td className="text-xs xl:text-sm text-base-content/70 max-w-48 break-words">{specSummary}</td>
+                                    <td className="text-xs xl:text-sm text-base-content/70 max-w-44 break-words">{specSummary}</td>
+                                    <td className="text-center whitespace-nowrap">
+                                        <ProcessStatusMenu
+                                            value={proc.status}
+                                            readOnly={!canManageProcesses || isLocked}
+                                            locked={isLocked}
+                                            loading={updatingStatusId === proc.id}
+                                            size="xs"
+                                            onChange={(next) => handleStatusChange(proc, next)}
+                                        />
+                                    </td>
                                     <td className="text-center">
                                         <span className="badge badge-neutral badge-sm">{servicesCount}</span>
                                     </td>
                                     <td className="text-right font-bold text-primary whitespace-nowrap">
                                         ${totalProposed.toLocaleString('en-US')}
-                                    </td>
-                                    <td className="text-xs text-base-content/70 whitespace-nowrap tabular-nums leading-tight">
-                                        <div><span className="font-semibold">Creado:</span> {formatDateTime(proc.createdAt)}</div>
-                                        <div><span className="font-semibold">Act.:</span> {formatDateTime(proc.updatedAt)}</div>
                                     </td>
                                     <td className="whitespace-nowrap">
                                         <div className="flex items-center justify-center gap-1">
@@ -249,12 +371,14 @@ export default function ApuList() {
                                             </Link>
                                             {canManageProcesses && (
                                                 <>
-                                                    <Link
-                                                        to={`/apus/editar?id=${encodeURIComponent(proc.id)}`}
-                                                        className="btn btn-xs btn-outline btn-warning whitespace-nowrap w-[4.5rem] px-1.5"
-                                                    >
-                                                        Editar
-                                                    </Link>
+                                                    {!isLocked && (
+                                                        <Link
+                                                            to={`/apus/editar?id=${encodeURIComponent(proc.id)}`}
+                                                            className="btn btn-xs btn-outline btn-warning whitespace-nowrap w-[4.5rem] px-1.5"
+                                                        >
+                                                            Editar
+                                                        </Link>
+                                                    )}
                                                     <button
                                                         type="button"
                                                         className="btn btn-xs btn-outline btn-error whitespace-nowrap w-[4.5rem] px-1.5"
@@ -265,6 +389,10 @@ export default function ApuList() {
                                                 </>
                                             )}
                                         </div>
+                                    </td>
+                                    <td className="text-xs text-base-content/70 whitespace-nowrap tabular-nums leading-tight">
+                                        <div><span className="font-semibold">Creado:</span> {formatDateTime(proc.createdAt)}</div>
+                                        <div><span className="font-semibold">Act.:</span> {formatDateTime(proc.updatedAt)}</div>
                                     </td>
                                 </tr>
                             );
