@@ -109,6 +109,7 @@ export interface CatalogCodificationRequest {
 }
 
 export type MotorType = 'pequeño' | 'mediano' | 'grande';
+export type ProcessStatus = 'aprobado' | 'en espera' | 'vencido';
 
 // ==========================================
 // DETALLES DEL SERVICIO (SNAPSHOTS)
@@ -185,6 +186,7 @@ export interface Process {
     serial?: string;
     brand?: string;
     location?: string;
+    status?: ProcessStatus;
     services?: ProcessService[];
     createdAt?: string;
     updatedAt?: string;
@@ -202,6 +204,7 @@ export interface ProcessRequestDTO {
     serial?: string;
     brand?: string;
     location?: string;
+    status?: ProcessStatus;
 }
 
 export interface ProcessResponseDTO {

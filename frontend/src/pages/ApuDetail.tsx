@@ -5,6 +5,8 @@ import { formatMotorType } from '../utils/codificationUtils';
 import { formatDateTime } from '../utils/dateUtils';
 import { useAuth } from '../context/AuthContext';
 import ApuPrintSheet from '../components/print/ApuPrintSheet';
+import ProcessStatusMenu from '../components/ProcessStatusMenu';
+import { isLockedProcessStatus } from '../utils/processStatusUtils';
 import type { ServiceResponseDTO } from '../types';
 
 export default function ApuDetail() {
@@ -66,9 +68,12 @@ export default function ApuDetail() {
         totalLaborsDaily,
     } = data;
 
+    const isLocked = isLockedProcessStatus(process.status);
+    const canEditService = canManageProcesses && !isLocked;
+
     const formatCurrency = (amount: number) =>
         `$${(amount || 0).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
-    const formatPercent = (dec: number) => `${((dec || 0) * 100).toFixed(0)}%`;
+    const formatPercent = (dec: number) => `${parseFloat(((dec || 0) * 100).toFixed(2))}%`;
 
     const handlePrint = () => {
         const previousTitle = document.title;
@@ -85,7 +90,10 @@ export default function ApuDetail() {
             {/* ENCABEZADO Y ACCIONES */}
             <div className="flex flex-col lg:flex-row lg:justify-between lg:items-center gap-4 bg-base-100 p-4 sm:p-6 rounded-box shadow border border-base-200">
                 <div className="min-w-0">
-                    <div className="badge badge-primary mb-2 font-bold">APU Servicio</div>
+                    <div className="flex flex-wrap items-center gap-2 mb-2">
+                        <div className="badge badge-primary font-bold">APU Servicio</div>
+                        <ProcessStatusMenu value={process.status} readOnly locked={isLocked} size="xs" />
+                    </div>
                     <h1 className="text-2xl sm:text-3xl font-bold break-words">{service.code}</h1>
                     <p className="text-base sm:text-lg font-semibold mt-1 break-words">{service.description}</p>
                     <p className="text-base-content/70 text-sm break-words">
@@ -104,7 +112,7 @@ export default function ApuDetail() {
                     >
                         Volver a la Obra
                     </button>
-                    {canManageProcesses && (
+                    {canEditService && (
                         <button
                             type="button"
                             className="btn btn-warning btn-outline btn-sm whitespace-nowrap w-48"
@@ -127,6 +135,10 @@ export default function ApuDetail() {
                         <li className="flex flex-wrap justify-between sm:justify-start gap-x-3 gap-y-0.5">
                             <span className="font-semibold text-base-content/70 sm:w-32 shrink-0">Obra:</span>
                             <span className="break-words">{process.code}</span>
+                        </li>
+                        <li className="flex flex-wrap items-center justify-between sm:justify-start gap-x-3 gap-y-0.5">
+                            <span className="font-semibold text-base-content/70 sm:w-32 shrink-0">Estado Obra:</span>
+                            <ProcessStatusMenu value={process.status} readOnly locked={isLocked} size="xs" />
                         </li>
                         <li className="flex flex-wrap justify-between sm:justify-start gap-x-3 gap-y-0.5">
                             <span className="font-semibold text-base-content/70 sm:w-32 shrink-0">Potencia:</span>

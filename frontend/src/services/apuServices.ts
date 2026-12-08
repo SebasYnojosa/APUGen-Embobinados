@@ -4,6 +4,7 @@ import type {
     ProcessRequestDTO,
     ProcessResponseDTO,
     ProcessService,
+    ProcessStatus,
     ServiceRequestDTO,
     ServiceResponseDTO,
 } from '../types';
@@ -45,6 +46,15 @@ export const apuService = {
         const response = await api.put<Process>('/apus', processDTO, {
             params: { id },
         });
+        return response.data;
+    },
+
+    updateProcessStatus: async (id: string, status: ProcessStatus): Promise<Process> => {
+        const response = await api.patch<Process>(
+            '/apus/estado',
+            { status },
+            { params: { id } }
+        );
         return response.data;
     },
 

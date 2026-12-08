@@ -12,6 +12,10 @@ import {
     formatParaTipoMLabels,
     isItemCompatibleWithMotorType,
 } from '../utils/codificationUtils';
+import {
+    getProcessStatusMeta,
+    isLockedProcessStatus,
+} from '../utils/processStatusUtils';
 import { useDialog } from '../context/DialogContext';
 import type {
     Material,
@@ -24,6 +28,18 @@ import type {
 
 const normalizeText = (text: string) =>
     text.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().trim();
+
+const decimalToPercent = (value: number | null | undefined): number => {
+    const num = Number(value ?? 0);
+    if (Number.isNaN(num)) return 0;
+    return parseFloat((num * 100).toFixed(2));
+};
+
+const percentToDecimal = (value: string | number): number => {
+    const num = parseFloat(String(value));
+    if (Number.isNaN(num)) return 0;
+    return parseFloat((num / 100).toFixed(4));
+};
 
 type ResourceDropdown = {
     type: 'material' | 'equipment' | 'labor';
@@ -70,14 +86,14 @@ export default function ApuForm() {
     const lastPromptedRef = useRef<Record<string, string>>({});
     const activeModalRef = useRef<boolean>(false);
 
-    // Estado principal del formulario de Servicio
+    // Estado principal del formulario de Servicio (porcentajes en escala 0-100, p.ej. 75 = 75%)
     const [serviceData, setServiceData] = useState({
         description: '',
         itemQuantity: 1,
         performance: 1,
-        socialLawsPercentage: 0.75,
-        adminPercentage: 0.15,
-        utilityContingencyPercentage: 0.10,
+        socialLawsPercentage: 75,
+        adminPercentage: 15,
+        utilityContingencyPercentage: 10,
     });
 
     const [materials, setMaterials] = useState<any[]>([]);
@@ -126,6 +142,16 @@ export default function ApuForm() {
             try {
                 if (editServiceId) {
                     const data = await apuService.getServiceById(editServiceId);
+                    if (isLockedProcessStatus(data.process.status)) {
+                        const statusLabel = getProcessStatusMeta(data.process.status).label;
+                        await showAlert({
+                            title: 'Obra bloqueada',
+                            message: `La obra ${data.process.code} está en estado "${statusLabel}" y se encuentra bloqueada. No se pueden editar sus servicios.`,
+                            variant: 'warning',
+                        });
+                        navigate(`/apus/detalle?id=${encodeURIComponent(data.process.id)}`, { replace: true });
+                        return;
+                    }
                     setParentProcess(data.process);
                     setEditingServiceCode(data.service.code);
 
@@ -134,9 +160,9 @@ export default function ApuForm() {
                         description: s.description,
                         itemQuantity: s.itemQuantity,
                         performance: s.performance,
-                        socialLawsPercentage: s.socialLawsPercentage,
-                        adminPercentage: s.adminPercentage,
-                        utilityContingencyPercentage: s.utilityContingencyPercentage,
+                        socialLawsPercentage: decimalToPercent(s.socialLawsPercentage),
+                        adminPercentage: decimalToPercent(s.adminPercentage),
+                        utilityContingencyPercentage: decimalToPercent(s.utilityContingencyPercentage),
                     };
 
                     const loadedMaterials = data.materials.map(m => ({
@@ -181,6 +207,16 @@ export default function ApuForm() {
                     setOriginalLabors(loadedLabors);
                 } else if (createForProcessId) {
                     const data = await apuService.getProcessById(createForProcessId);
+                    if (isLockedProcessStatus(data.process.status)) {
+                        const statusLabel = getProcessStatusMeta(data.process.status).label;
+                        await showAlert({
+                            title: 'Obra bloqueada',
+                            message: `La obra ${data.process.code} está en estado "${statusLabel}" y se encuentra bloqueada. No se pueden agregar servicios.`,
+                            variant: 'warning',
+                        });
+                        navigate(`/apus/detalle?id=${encodeURIComponent(data.process.id)}`, { replace: true });
+                        return;
+                    }
                     setParentProcess(data.process);
                 } else {
                     await showAlert({
@@ -919,6 +955,23 @@ export default function ApuForm() {
             }
         }
 
+        const percentageChecks: Array<{ label: string; value: string | number }> = [
+            { label: 'Leyes Sociales', value: serviceData.socialLawsPercentage },
+            { label: 'Administración', value: serviceData.adminPercentage },
+            { label: 'Utilidad', value: serviceData.utilityContingencyPercentage },
+        ];
+        for (const item of percentageChecks) {
+            const parsed = parseFloat(String(item.value));
+            if (Number.isNaN(parsed) || parsed < 0 || parsed > 999.99) {
+                await showAlert({
+                    title: 'Porcentaje inválido',
+                    message: `El porcentaje de ${item.label} debe ser un número entre 0% y 999.99%.`,
+                    variant: 'warning',
+                });
+                return;
+            }
+        }
+
         try {
             setIsSaving(true);
 
@@ -1016,9 +1069,9 @@ export default function ApuForm() {
                 description: serviceData.description,
                 itemQuantity: parseFloat(serviceData.itemQuantity.toString()),
                 performance: parseFloat(serviceData.performance.toString()),
-                socialLawsPercentage: parseFloat(serviceData.socialLawsPercentage.toString()),
-                adminPercentage: parseFloat(serviceData.adminPercentage.toString()),
-                utilityContingencyPercentage: parseFloat(serviceData.utilityContingencyPercentage.toString()),
+                socialLawsPercentage: percentToDecimal(serviceData.socialLawsPercentage),
+                adminPercentage: percentToDecimal(serviceData.adminPercentage),
+                utilityContingencyPercentage: percentToDecimal(serviceData.utilityContingencyPercentage),
                 materials: materials.map((m, idx) => ({ materialId: resolvedMaterialIds[idx], quantity: parseFloat(m.quantity) })),
                 equipments: equipments.map((e, idx) => ({ equipmentId: resolvedEquipmentIds[idx], quantity: parseFloat(e.quantity) })),
                 labors: labors.map((l, idx) => ({ laborId: resolvedLaborIds[idx], dotation: parseFloat(l.dotation) })),
@@ -1120,16 +1173,64 @@ export default function ApuForm() {
                     <input id="input-performance" type="number" name="performance" value={serviceData.performance} onChange={handleInputChange} onKeyDown={(e) => handleEnterFocus(e, 'input-socialLawsPercentage')} className={`input input-bordered border-primary w-full ${getFieldHighlight('performance')}`} step="0.01" required />
                 </div>
                 <div className="form-control">
-                    <label className="label"><span className="label-text">% Leyes Soc.</span></label>
-                    <input id="input-socialLawsPercentage" type="number" name="socialLawsPercentage" value={serviceData.socialLawsPercentage} onChange={handleInputChange} onKeyDown={(e) => handleEnterFocus(e, 'input-adminPercentage')} className={`input input-bordered w-full ${getFieldHighlight('socialLawsPercentage')}`} step="0.01" />
+                    <label className="label" htmlFor="input-socialLawsPercentage"><span className="label-text">Leyes Soc.</span></label>
+                    <div className="join w-full">
+                        <input
+                            id="input-socialLawsPercentage"
+                            type="number"
+                            name="socialLawsPercentage"
+                            value={serviceData.socialLawsPercentage}
+                            onChange={handleInputChange}
+                            onKeyDown={(e) => handleEnterFocus(e, 'input-adminPercentage')}
+                            className={`input input-bordered join-item w-full min-w-0 ${getFieldHighlight('socialLawsPercentage')}`}
+                            min="0"
+                            max="999.99"
+                            step="any"
+                        />
+                        <span className="join-item flex items-center justify-center px-3 bg-base-200 border border-l-0 border-base-300 text-sm font-semibold text-base-content/70 select-none">
+                            %
+                        </span>
+                    </div>
                 </div>
                 <div className="form-control">
-                    <label className="label"><span className="label-text">% Admin.</span></label>
-                    <input id="input-adminPercentage" type="number" name="adminPercentage" value={serviceData.adminPercentage} onChange={handleInputChange} onKeyDown={(e) => handleEnterFocus(e, 'input-utilityContingencyPercentage')} className={`input input-bordered w-full ${getFieldHighlight('adminPercentage')}`} step="0.01" />
+                    <label className="label" htmlFor="input-adminPercentage"><span className="label-text">Admin.</span></label>
+                    <div className="join w-full">
+                        <input
+                            id="input-adminPercentage"
+                            type="number"
+                            name="adminPercentage"
+                            value={serviceData.adminPercentage}
+                            onChange={handleInputChange}
+                            onKeyDown={(e) => handleEnterFocus(e, 'input-utilityContingencyPercentage')}
+                            className={`input input-bordered join-item w-full min-w-0 ${getFieldHighlight('adminPercentage')}`}
+                            min="0"
+                            max="999.99"
+                            step="any"
+                        />
+                        <span className="join-item flex items-center justify-center px-3 bg-base-200 border border-l-0 border-base-300 text-sm font-semibold text-base-content/70 select-none">
+                            %
+                        </span>
+                    </div>
                 </div>
                 <div className="form-control col-span-2 sm:col-span-1">
-                    <label className="label"><span className="label-text">% Utilidad</span></label>
-                    <input id="input-utilityContingencyPercentage" type="number" name="utilityContingencyPercentage" value={serviceData.utilityContingencyPercentage} onChange={handleInputChange} onKeyDown={(e) => handleEnterFocus(e, materials.length > 0 ? 'input-material-id-0' : 'btn-add-material')} className={`input input-bordered w-full ${getFieldHighlight('utilityContingencyPercentage')}`} step="0.01" />
+                    <label className="label" htmlFor="input-utilityContingencyPercentage"><span className="label-text">Utilidad</span></label>
+                    <div className="join w-full">
+                        <input
+                            id="input-utilityContingencyPercentage"
+                            type="number"
+                            name="utilityContingencyPercentage"
+                            value={serviceData.utilityContingencyPercentage}
+                            onChange={handleInputChange}
+                            onKeyDown={(e) => handleEnterFocus(e, materials.length > 0 ? 'input-material-id-0' : 'btn-add-material')}
+                            className={`input input-bordered join-item w-full min-w-0 ${getFieldHighlight('utilityContingencyPercentage')}`}
+                            min="0"
+                            max="999.99"
+                            step="any"
+                        />
+                        <span className="join-item flex items-center justify-center px-3 bg-base-200 border border-l-0 border-base-300 text-sm font-semibold text-base-content/70 select-none">
+                            %
+                        </span>
+                    </div>
                 </div>
             </div>
 
