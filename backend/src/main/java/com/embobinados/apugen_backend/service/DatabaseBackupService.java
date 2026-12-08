@@ -2,15 +2,9 @@ package com.embobinados.apugen_backend.service;
 
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
-import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 
 import javax.sql.DataSource;
-import java.io.ByteArrayOutputStream;
-import java.io.IOException;
-import java.io.InputStream;
-import java.io.OutputStream;
-import java.net.URI;
 import java.nio.charset.StandardCharsets;
 import java.sql.Array;
 import java.sql.Connection;
@@ -28,37 +22,25 @@ import java.util.Deque;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
 import java.util.TreeSet;
 import java.util.concurrent.Semaphore;
-import java.util.concurrent.TimeUnit;
-import java.util.regex.Pattern;
 
 @Service
 public class DatabaseBackupService {
 
     private static final Logger log = LoggerFactory.getLogger(DatabaseBackupService.class);
     private static final DateTimeFormatter FILE_TIMESTAMP_FORMAT = DateTimeFormatter.ofPattern("yyyyMMdd_HHmmss");
-    private static final long PG_DUMP_TIMEOUT_SECONDS = 120L;
-    private static final long PSQL_RESTORE_TIMEOUT_SECONDS = 180L;
     private static final long MAX_RESTORE_BYTES = 50L * 1024L * 1024L;
-    private static final Pattern TRANSACTION_CONTROL_PATTERN = Pattern.compile(
-            "^(?:BEGIN|START\\s+TRANSACTION|COMMIT|END)(?:\\s+(?:WORK|TRANSACTION))?$",
-            Pattern.CASE_INSENSITIVE
-    );
-    private static final Pattern COPY_FROM_STDIN_PATTERN = Pattern.compile(
-            "(?im)^\\s*COPY\\s+.+?\\s+FROM\\s+stdin\\b"
-    );
+    private static final int MAX_RESTORE_STATEMENTS = 250_000;
+    private static final int STATEMENT_TIMEOUT_SECONDS = 180;
+    private static final int STATEMENT_TIMEOUT_MS = STATEMENT_TIMEOUT_SECONDS * 1000;
 
     private final DataSource dataSource;
-    private final String datasourceUrl;
-    private final String datasourceUsername;
-    private final String datasourcePassword;
-    private final String pgDumpPath;
-    private final String psqlPath;
     private final Semaphore backupLock = new Semaphore(1);
 
     public record BackupResult(byte[] content, String filename, String method) {
@@ -67,36 +49,20 @@ public class DatabaseBackupService {
     public record RestoreResult(String message, String method, int statementsExecuted, LocalDateTime restoredAt) {
     }
 
-    public DatabaseBackupService(
-            DataSource dataSource,
-            @Value("${spring.datasource.url}") String datasourceUrl,
-            @Value("${spring.datasource.username}") String datasourceUsername,
-            @Value("${spring.datasource.password:}") String datasourcePassword,
-            @Value("${app.backup.pg-dump-path:pg_dump}") String pgDumpPath,
-            @Value("${app.backup.psql-path:psql}") String psqlPath
-    ) {
+    public DatabaseBackupService(DataSource dataSource) {
         this.dataSource = dataSource;
-        this.datasourceUrl = datasourceUrl;
-        this.datasourceUsername = datasourceUsername;
-        this.datasourcePassword = datasourcePassword;
-        this.pgDumpPath = pgDumpPath;
-        this.psqlPath = psqlPath;
     }
 
     public BackupResult generateSqlBackup() {
         if (!backupLock.tryAcquire()) {
-            throw new IllegalStateException("Ya hay una operación de respaldo o restauración en progreso. Intenta nuevamente en unos segundos.");
+            throw new IllegalStateException(
+                    "Ya hay una operación de respaldo o restauración en progreso. Intenta nuevamente en unos segundos."
+            );
         }
 
         try {
             String timestamp = LocalDateTime.now().format(FILE_TIMESTAMP_FORMAT);
             String filename = "apugen_backup_" + timestamp + ".sql";
-
-            byte[] pgDumpBytes = tryPgDump();
-            if (pgDumpBytes != null && pgDumpBytes.length > 0) {
-                log.info("Respaldo SQL generado mediante pg_dump ({} bytes).", pgDumpBytes.length);
-                return new BackupResult(pgDumpBytes, filename, "pg_dump");
-            }
 
             byte[] jdbcBytes = generateJdbcSqlBackup();
             log.info("Respaldo SQL generado mediante respaldo JDBC ({} bytes).", jdbcBytes.length);
@@ -132,18 +98,14 @@ public class DatabaseBackupService {
         }
 
         if (!backupLock.tryAcquire()) {
-            throw new IllegalStateException("Ya hay una operación de respaldo o restauración en progreso. Intenta nuevamente en unos segundos.");
+            throw new IllegalStateException(
+                    "Ya hay una operación de respaldo o restauración en progreso. Intenta nuevamente en unos segundos."
+            );
         }
 
         try {
-            RestoreResult psqlResult = tryPsqlRestore(sqlText);
-            if (psqlResult != null) {
-                log.warn("Base de datos restaurada correctamente mediante psql (archivo: '{}').", originalFilename);
-                return psqlResult;
-            }
-
-            RestoreResult jdbcResult = restoreWithJdbc(sqlText);
-            log.warn("Base de datos restaurada correctamente mediante JDBC ({} sentencias, archivo: '{}').",
+            RestoreResult jdbcResult = restoreWithJdbcStrict(sqlText);
+            log.warn("Base de datos restaurada correctamente mediante JDBC estricto ({} sentencias, archivo: '{}').",
                     jdbcResult.statementsExecuted(), originalFilename);
             return jdbcResult;
         } finally {
@@ -151,156 +113,53 @@ public class DatabaseBackupService {
         }
     }
 
-    private RestoreResult tryPsqlRestore(String sqlText) {
-        JdbcTarget target = parsePostgresJdbcUrl(datasourceUrl);
-        if (target == null) {
-            log.warn("No se pudo interpretar la URL JDBC para psql. Se usará restauración SQL por JDBC.");
-            return null;
-        }
-
-        List<String> command = new ArrayList<>();
-        command.add(psqlPath);
-        command.add("--host=" + target.host());
-        command.add("--port=" + target.port());
-        command.add("--username=" + datasourceUsername);
-        command.add("--dbname=" + target.database());
-        command.add("--set=ON_ERROR_STOP=1");
-        command.add("--no-psqlrc");
-        command.add("--quiet");
-        if (!hasExplicitTransactionBlocks(sqlText)) {
-            command.add("--single-transaction");
-        }
-
-        ProcessBuilder pb = new ProcessBuilder(command);
-        Map<String, String> env = pb.environment();
-        if (datasourcePassword != null && !datasourcePassword.isEmpty()) {
-            env.put("PGPASSWORD", datasourcePassword);
-        }
-        if (target.sslMode() != null && !target.sslMode().isBlank()) {
-            env.put("PGSSLMODE", target.sslMode());
-        }
-
-        Process process = null;
-        try {
-            process = pb.start();
-        } catch (IOException ex) {
-            log.info("psql no disponible en el servidor ({}). Se usará restauración SQL por JDBC.", ex.getMessage());
-            return null;
-        }
-
-        try {
-            byte[] normalizedBytes = sqlText.getBytes(StandardCharsets.UTF_8);
-            ByteArrayOutputStream stdoutBuffer = new ByteArrayOutputStream();
-            ByteArrayOutputStream stderrBuffer = new ByteArrayOutputStream();
-
-            OutputStream stdinStream = process.getOutputStream();
-            InputStream stdoutStream = process.getInputStream();
-            InputStream stderrStream = process.getErrorStream();
-
-            Thread stdinWriter = new Thread(() -> {
-                try (OutputStream out = stdinStream) {
-                    out.write(normalizedBytes);
-                    out.flush();
-                } catch (IOException ignored) {
-                }
-            }, "psql-stdin");
-            Thread stdoutReader = new Thread(() -> copyQuietly(stdoutStream, stdoutBuffer), "psql-stdout");
-            Thread stderrReader = new Thread(() -> copyQuietly(stderrStream, stderrBuffer), "psql-stderr");
-
-            stdinWriter.start();
-            stdoutReader.start();
-            stderrReader.start();
-
-            boolean finished = process.waitFor(PSQL_RESTORE_TIMEOUT_SECONDS, TimeUnit.SECONDS);
-            if (!finished) {
-                process.destroyForcibly();
-                throw new RuntimeException(
-                        "La restauración excedió el tiempo máximo de espera (" + PSQL_RESTORE_TIMEOUT_SECONDS + "s)."
-                );
-            }
-
-            stdinWriter.join(5000);
-            stdoutReader.join(5000);
-            stderrReader.join(5000);
-
-            int exitCode = process.exitValue();
-            if (exitCode != 0) {
-                String stderr = stderrBuffer.toString(StandardCharsets.UTF_8).trim();
-                if (stderr.length() > 600) {
-                    stderr = stderr.substring(0, 600) + "...";
-                }
-                log.error("psql falló con código {} durante la restauración: {}", exitCode, stderr);
-                throw new RuntimeException(
-                        "Error al restaurar la base de datos (no se aplicaron cambios): "
-                                + (stderr.isEmpty() ? "código de salida " + exitCode : stderr)
-                );
-            }
-
-            int statementCount = containsCopyFromStdin(sqlText) ? 0 : countExecutableStatements(sqlText);
-            return new RestoreResult(
-                    "Base de datos restaurada correctamente.",
-                    "psql",
-                    statementCount,
-                    LocalDateTime.now()
-            );
-        } catch (InterruptedException ex) {
-            Thread.currentThread().interrupt();
-            process.destroyForcibly();
-            throw new RuntimeException("La restauración de la base de datos fue interrumpida.", ex);
-        }
-    }
-
-    private RestoreResult restoreWithJdbc(String sqlText) {
-        if (containsCopyFromStdin(sqlText)) {
-            throw new RuntimeException(
-                    "Este respaldo utiliza sentencias 'COPY ... FROM stdin', las cuales requieren la herramienta 'psql' en el servidor. "
-                            + "Utiliza un respaldo generado desde el botón de descarga del sistema o con 'pg_dump --inserts'."
-            );
-        }
-
-        List<String> rawStatements = splitPostgreSqlStatements(sqlText);
-        List<String> executableStatements = new ArrayList<>(rawStatements.size());
-        for (String stmt : rawStatements) {
-            String normalized = stripLeadingCommentsAndWhitespace(stmt).trim();
-            if (normalized.isEmpty()) {
-                continue;
-            }
-            if (isTransactionControlStatement(normalized)) {
-                continue;
-            }
-            executableStatements.add(normalized);
-        }
-
-        if (executableStatements.isEmpty()) {
-            throw new RuntimeException("El archivo SQL no contiene sentencias ejecutables para restaurar.");
-        }
-
+    private RestoreResult restoreWithJdbcStrict(String sqlText) {
         int executed = 0;
         try (Connection connection = dataSource.getConnection()) {
+            // 1. Cargar metadatos reales del esquema public y validar TODAS las sentencias antes de modificar datos
+            StrictBackupSqlValidator.SchemaMetadata schemaMetadata = loadPublicSchemaMetadata(connection);
+            List<String> executableStatements =
+                    StrictBackupSqlValidator.parseAndValidate(sqlText, schemaMetadata, MAX_RESTORE_STATEMENTS);
+
             boolean originalAutoCommit = connection.getAutoCommit();
+            boolean committed = false;
             try {
                 connection.setAutoCommit(false);
 
+                // Limitar tiempo máximo de ejecución por sentencia dentro de la transacción
+                try (Statement timeoutStmt = connection.createStatement()) {
+                    timeoutStmt.execute("SET LOCAL statement_timeout = " + STATEMENT_TIMEOUT_MS);
+                }
+
+                // 2. Ejecutar sentencias validadas dentro de una única transacción atómica
                 for (String sql : executableStatements) {
                     try (Statement stmt = connection.createStatement()) {
+                        stmt.setQueryTimeout(STATEMENT_TIMEOUT_SECONDS);
                         stmt.execute(sql);
                         executed++;
                     }
                 }
 
+                // 3. Verificación pre-commit: asegurar al menos un administrador activo
+                verifyActiveAdminExists(connection);
+
                 connection.commit();
+                committed = true;
             } catch (SQLException ex) {
-                try {
-                    connection.rollback();
-                } catch (SQLException rollbackEx) {
-                    log.error("Error al revertir la transacción de restauración: {}", rollbackEx.getMessage());
-                }
+                rollbackQuietly(connection);
                 log.error("Error SQL durante restauración JDBC en la sentencia #{}: {}", executed + 1, ex.getMessage());
                 throw new RuntimeException(
                         "Error al restaurar la base de datos (se revirtieron todos los cambios): " + ex.getMessage(),
                         ex
                 );
+            } catch (RuntimeException ex) {
+                rollbackQuietly(connection);
+                log.warn("Restauración JDBC cancelada y revertida: {}", ex.getMessage());
+                throw ex;
             } finally {
+                if (!committed) {
+                    rollbackQuietly(connection);
+                }
                 try {
                     connection.setAutoCommit(true);
                     try (Statement resetStmt = connection.createStatement()) {
@@ -325,369 +184,77 @@ public class DatabaseBackupService {
         );
     }
 
-    private boolean hasExplicitTransactionBlocks(String sqlText) {
-        List<String> statements = splitPostgreSqlStatements(sqlText);
-        for (String stmt : statements) {
-            String normalized = stripLeadingCommentsAndWhitespace(stmt).trim();
-            if (!normalized.isEmpty() && isTransactionControlStatement(normalized)) {
-                return true;
-            }
-        }
-        return false;
-    }
-
-    private int countExecutableStatements(String sqlText) {
-        int count = 0;
-        for (String stmt : splitPostgreSqlStatements(sqlText)) {
-            String normalized = stripLeadingCommentsAndWhitespace(stmt).trim();
-            if (!normalized.isEmpty() && !isTransactionControlStatement(normalized)) {
-                count++;
-            }
-        }
-        return count;
-    }
-
-    private boolean containsCopyFromStdin(String sqlText) {
-        return COPY_FROM_STDIN_PATTERN.matcher(sqlText).find();
-    }
-
-    private boolean isTransactionControlStatement(String statement) {
-        String cleaned = stripTrailingCommentsAndWhitespace(statement).trim();
-        return TRANSACTION_CONTROL_PATTERN.matcher(cleaned).matches();
-    }
-
-    private List<String> splitPostgreSqlStatements(String sql) {
-        List<String> statements = new ArrayList<>();
-        StringBuilder current = new StringBuilder();
-
-        int len = sql.length();
-        int i = 0;
-        boolean inSingleQuote = false;
-        boolean inEscapeString = false;
-        boolean inDoubleQuote = false;
-        boolean inLineComment = false;
-        int blockCommentDepth = 0;
-        String dollarQuoteTag = null;
-        boolean atLineStart = true;
-
-        while (i < len) {
-            char c = sql.charAt(i);
-            char next = (i + 1 < len) ? sql.charAt(i + 1) : '\0';
-
-            if (inLineComment) {
-                current.append(c);
-                if (c == '\n') {
-                    inLineComment = false;
-                    atLineStart = true;
-                }
-                i++;
-                continue;
-            }
-
-            if (blockCommentDepth > 0) {
-                if (c == '/' && next == '*') {
-                    blockCommentDepth++;
-                    current.append("/*");
-                    i += 2;
-                    continue;
-                }
-                if (c == '*' && next == '/') {
-                    blockCommentDepth--;
-                    current.append("*/");
-                    i += 2;
-                    continue;
-                }
-                current.append(c);
-                if (c == '\n') {
-                    atLineStart = true;
-                }
-                i++;
-                continue;
-            }
-
-            if (dollarQuoteTag != null) {
-                if (c == '$' && sql.startsWith(dollarQuoteTag, i)) {
-                    current.append(dollarQuoteTag);
-                    i += dollarQuoteTag.length();
-                    dollarQuoteTag = null;
-                    atLineStart = false;
-                    continue;
-                }
-                current.append(c);
-                i++;
-                continue;
-            }
-
-            if (inSingleQuote) {
-                current.append(c);
-                if (inEscapeString && c == '\\' && i + 1 < len) {
-                    current.append(next);
-                    i += 2;
-                    continue;
-                }
-                if (c == '\'') {
-                    if (next == '\'') {
-                        current.append(next);
-                        i += 2;
-                        continue;
-                    }
-                    inSingleQuote = false;
-                    inEscapeString = false;
-                }
-                i++;
-                continue;
-            }
-
-            if (inDoubleQuote) {
-                current.append(c);
-                if (c == '"') {
-                    if (next == '"') {
-                        current.append(next);
-                        i += 2;
-                        continue;
-                    }
-                    inDoubleQuote = false;
-                }
-                i++;
-                continue;
-            }
-
-            // Ignorar metacomandos de psql (como connect/restrict) al inicio de línea
-            if (atLineStart && c == '\\' && stripLeadingCommentsAndWhitespace(current.toString()).isBlank()) {
-                while (i < len && sql.charAt(i) != '\n') {
-                    i++;
-                }
-                if (i < len && sql.charAt(i) == '\n') {
-                    i++;
-                }
-                atLineStart = true;
-                continue;
-            }
-
-            if (c == '-' && next == '-') {
-                inLineComment = true;
-                current.append("--");
-                atLineStart = false;
-                i += 2;
-                continue;
-            }
-
-            if (c == '/' && next == '*') {
-                blockCommentDepth = 1;
-                current.append("/*");
-                atLineStart = false;
-                i += 2;
-                continue;
-            }
-
-            if ((c == 'E' || c == 'e') && next == '\''
-                    && (i == 0 || !isSqlIdentifierChar(sql.charAt(i - 1)))) {
-                inSingleQuote = true;
-                inEscapeString = true;
-                current.append(c).append('\'');
-                atLineStart = false;
-                i += 2;
-                continue;
-            }
-
-            if (c == '\'') {
-                inSingleQuote = true;
-                inEscapeString = false;
-                current.append(c);
-                atLineStart = false;
-                i++;
-                continue;
-            }
-
-            if (c == '"') {
-                inDoubleQuote = true;
-                current.append(c);
-                atLineStart = false;
-                i++;
-                continue;
-            }
-
-            if (c == '$' && (i == 0 || !isSqlIdentifierChar(sql.charAt(i - 1)))) {
-                String tag = extractDollarQuoteTag(sql, i);
-                if (tag != null) {
-                    dollarQuoteTag = tag;
-                    current.append(tag);
-                    atLineStart = false;
-                    i += tag.length();
-                    continue;
-                }
-            }
-
-            if (c == ';') {
-                String stmt = current.toString().trim();
-                if (!stmt.isEmpty()) {
-                    statements.add(stmt);
-                }
-                current.setLength(0);
-                atLineStart = false;
-                i++;
-                continue;
-            }
-
-            current.append(c);
-            if (c == '\n') {
-                atLineStart = true;
-            } else if (!Character.isWhitespace(c)) {
-                atLineStart = false;
-            }
-            i++;
-        }
-
-        String trailing = current.toString().trim();
-        if (!trailing.isEmpty()) {
-            statements.add(trailing);
-        }
-
-        return statements;
-    }
-
-    private String extractDollarQuoteTag(String sql, int startIndex) {
-        int len = sql.length();
-        int j = startIndex + 1;
-        if (j < len && sql.charAt(j) == '$') {
-            return "$$";
-        }
-        if (j < len && (Character.isLetter(sql.charAt(j)) || sql.charAt(j) == '_')) {
-            j++;
-            while (j < len && isSqlIdentifierChar(sql.charAt(j))) {
-                j++;
-            }
-            if (j < len && sql.charAt(j) == '$') {
-                return sql.substring(startIndex, j + 1);
-            }
-        }
-        return null;
-    }
-
-    private boolean isSqlIdentifierChar(char c) {
-        return Character.isLetterOrDigit(c) || c == '_';
-    }
-
-    private String stripLeadingCommentsAndWhitespace(String sql) {
-        int len = sql.length();
-        int i = 0;
-        while (i < len) {
-            while (i < len && Character.isWhitespace(sql.charAt(i))) {
-                i++;
-            }
-            if (i + 1 < len && sql.charAt(i) == '-' && sql.charAt(i + 1) == '-') {
-                i += 2;
-                while (i < len && sql.charAt(i) != '\n') {
-                    i++;
-                }
-                continue;
-            }
-            if (i + 1 < len && sql.charAt(i) == '/' && sql.charAt(i + 1) == '*') {
-                int depth = 1;
-                i += 2;
-                while (i < len && depth > 0) {
-                    if (i + 1 < len && sql.charAt(i) == '/' && sql.charAt(i + 1) == '*') {
-                        depth++;
-                        i += 2;
-                    } else if (i + 1 < len && sql.charAt(i) == '*' && sql.charAt(i + 1) == '/') {
-                        depth--;
-                        i += 2;
-                    } else {
-                        i++;
-                    }
-                }
-                continue;
-            }
-            break;
-        }
-        return sql.substring(i);
-    }
-
-    private String stripTrailingCommentsAndWhitespace(String sql) {
-        String trimmed = sql.trim();
-        while (trimmed.endsWith("*/")) {
-            int openIdx = trimmed.lastIndexOf("/*");
-            if (openIdx < 0) {
-                break;
-            }
-            trimmed = trimmed.substring(0, openIdx).trim();
-        }
-        return trimmed;
-    }
-
-    private byte[] tryPgDump() {
-        JdbcTarget target = parsePostgresJdbcUrl(datasourceUrl);
-        if (target == null) {
-            log.warn("No se pudo interpretar la URL JDBC para pg_dump. Se usará respaldo SQL por JDBC.");
-            return null;
-        }
-
-        List<String> command = new ArrayList<>();
-        command.add(pgDumpPath);
-        command.add("--host=" + target.host());
-        command.add("--port=" + target.port());
-        command.add("--username=" + datasourceUsername);
-        command.add("--dbname=" + target.database());
-        command.add("--format=plain");
-        command.add("--encoding=UTF8");
-        command.add("--no-owner");
-        command.add("--no-privileges");
-        command.add("--clean");
-        command.add("--if-exists");
-        command.add("--inserts");
-
-        ProcessBuilder pb = new ProcessBuilder(command);
-        Map<String, String> env = pb.environment();
-        if (datasourcePassword != null && !datasourcePassword.isEmpty()) {
-            env.put("PGPASSWORD", datasourcePassword);
-        }
-        if (target.sslMode() != null && !target.sslMode().isBlank()) {
-            env.put("PGSSLMODE", target.sslMode());
-        }
-
-        Process process = null;
+    private void rollbackQuietly(Connection connection) {
         try {
-            process = pb.start();
-
-            ByteArrayOutputStream stdoutBuffer = new ByteArrayOutputStream();
-            ByteArrayOutputStream stderrBuffer = new ByteArrayOutputStream();
-
-            InputStream stdoutStream = process.getInputStream();
-            InputStream stderrStream = process.getErrorStream();
-
-            Thread stdoutReader = new Thread(() -> copyQuietly(stdoutStream, stdoutBuffer), "pg-dump-stdout");
-            Thread stderrReader = new Thread(() -> copyQuietly(stderrStream, stderrBuffer), "pg-dump-stderr");
-            stdoutReader.start();
-            stderrReader.start();
-
-            boolean finished = process.waitFor(PG_DUMP_TIMEOUT_SECONDS, TimeUnit.SECONDS);
-            if (!finished) {
-                process.destroyForcibly();
-                log.warn("pg_dump excedió el tiempo máximo de {}s. Se usará respaldo SQL por JDBC.", PG_DUMP_TIMEOUT_SECONDS);
-                return null;
+            if (!connection.getAutoCommit()) {
+                connection.rollback();
             }
-
-            stdoutReader.join(5000);
-            stderrReader.join(5000);
-
-            int exitCode = process.exitValue();
-            if (exitCode != 0) {
-                String stderr = stderrBuffer.toString(StandardCharsets.UTF_8).trim();
-                log.warn("pg_dump terminó con código {} ({}). Se usará respaldo SQL por JDBC.", exitCode, stderr);
-                return null;
-            }
-
-            return stdoutBuffer.toByteArray();
-        } catch (IOException ex) {
-            log.info("pg_dump no disponible en el servidor ({}). Se usará respaldo SQL por JDBC.", ex.getMessage());
-            return null;
-        } catch (InterruptedException ex) {
-            Thread.currentThread().interrupt();
-            if (process != null) {
-                process.destroyForcibly();
-            }
-            throw new RuntimeException("La generación del respaldo fue interrumpida.", ex);
+        } catch (SQLException rollbackEx) {
+            log.error("Error al revertir la transacción de restauración: {}", rollbackEx.getMessage());
         }
+    }
+
+    private void verifyActiveAdminExists(Connection connection) throws SQLException {
+        String query = "SELECT COUNT(*) FROM \"public\".\"users\" WHERE UPPER(role) = 'ADMIN' AND active = TRUE";
+        try (PreparedStatement ps = connection.prepareStatement(query);
+             ResultSet rs = ps.executeQuery()) {
+            long activeAdmins = rs.next() ? rs.getLong(1) : 0L;
+            if (activeAdmins <= 0L) {
+                throw new RuntimeException(
+                        "Restauración cancelada: el respaldo debe contener al menos un usuario administrador (ADMIN) activo."
+                );
+            }
+        }
+    }
+
+    private StrictBackupSqlValidator.SchemaMetadata loadPublicSchemaMetadata(Connection connection) throws SQLException {
+        Map<String, Set<String>> tableColumns = new LinkedHashMap<>();
+
+        String tablesQuery = """
+                SELECT table_name
+                FROM information_schema.tables
+                WHERE table_schema = 'public'
+                  AND table_type = 'BASE TABLE'
+                ORDER BY table_name
+                """;
+        try (PreparedStatement ps = connection.prepareStatement(tablesQuery);
+             ResultSet rs = ps.executeQuery()) {
+            while (rs.next()) {
+                tableColumns.put(rs.getString(1), new LinkedHashSet<>());
+            }
+        }
+
+        String columnsQuery = """
+                SELECT table_name, column_name
+                FROM information_schema.columns
+                WHERE table_schema = 'public'
+                ORDER BY table_name, ordinal_position
+                """;
+        try (PreparedStatement ps = connection.prepareStatement(columnsQuery);
+             ResultSet rs = ps.executeQuery()) {
+            while (rs.next()) {
+                Set<String> cols = tableColumns.get(rs.getString("table_name"));
+                if (cols != null) {
+                    cols.add(rs.getString("column_name"));
+                }
+            }
+        }
+
+        Set<String> sequences = new LinkedHashSet<>();
+        String seqQuery = """
+                SELECT sequence_name
+                FROM information_schema.sequences
+                WHERE sequence_schema = 'public'
+                ORDER BY sequence_name
+                """;
+        try (PreparedStatement ps = connection.prepareStatement(seqQuery);
+             ResultSet rs = ps.executeQuery()) {
+            while (rs.next()) {
+                sequences.add(rs.getString(1));
+            }
+        }
+
+        return new StrictBackupSqlValidator.SchemaMetadata(tableColumns, sequences);
     }
 
     private byte[] generateJdbcSqlBackup() {
@@ -990,49 +557,5 @@ public class DatabaseBackupService {
 
     private String quoteIdentifier(String identifier) {
         return "\"" + identifier.replace("\"", "\"\"") + "\"";
-    }
-
-    private void copyQuietly(InputStream in, ByteArrayOutputStream out) {
-        try (InputStream source = in) {
-            byte[] buffer = new byte[8192];
-            int read;
-            while ((read = source.read(buffer)) != -1) {
-                out.write(buffer, 0, read);
-            }
-        } catch (IOException ignored) {
-        }
-    }
-
-    private record JdbcTarget(String host, String port, String database, String sslMode) {
-    }
-
-    private JdbcTarget parsePostgresJdbcUrl(String jdbcUrl) {
-        if (jdbcUrl == null || !jdbcUrl.startsWith("jdbc:postgresql://")) {
-            return null;
-        }
-        try {
-            URI uri = URI.create(jdbcUrl.substring("jdbc:".length()));
-            String host = uri.getHost();
-            int port = uri.getPort() > 0 ? uri.getPort() : 5432;
-            String path = uri.getPath();
-            String database = (path != null && path.startsWith("/")) ? path.substring(1) : path;
-            if (host == null || host.isBlank() || database == null || database.isBlank()) {
-                return null;
-            }
-
-            String sslMode = null;
-            String query = uri.getQuery();
-            if (query != null) {
-                for (String param : query.split("&")) {
-                    String[] kv = param.split("=", 2);
-                    if (kv.length == 2 && "sslmode".equalsIgnoreCase(kv[0])) {
-                        sslMode = kv[1];
-                    }
-                }
-            }
-            return new JdbcTarget(host, String.valueOf(port), database, sslMode);
-        } catch (Exception ex) {
-            return null;
-        }
     }
 }

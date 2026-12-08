@@ -251,6 +251,12 @@ export default function ProcessForm() {
     };
 
     const handleCompanyNameKeyDown = (e: React.KeyboardEvent<HTMLInputElement>) => {
+        if (e.key === 'Escape' && showCompanyDropdown) {
+            setShowCompanyDropdown(false);
+            setHighlightedIndex(-1);
+            return;
+        }
+
         if (showCompanyDropdown && filteredCompanies.length > 0) {
             if (e.key === 'ArrowDown') {
                 e.preventDefault();
@@ -270,15 +276,16 @@ export default function ProcessForm() {
                     selectCompany(filteredCompanies[0]);
                 } else {
                     setShowCompanyDropdown(false);
+                    setHighlightedIndex(-1);
                     focusElement('input-power');
                 }
                 return;
             }
-            if (e.key === 'Escape') {
-                setShowCompanyDropdown(false);
-                setHighlightedIndex(-1);
-                return;
-            }
+        }
+
+        if (e.key === 'Enter' && showCompanyDropdown) {
+            setShowCompanyDropdown(false);
+            setHighlightedIndex(-1);
         }
 
         handleEnterFocus(e, 'input-power');
@@ -650,7 +657,16 @@ export default function ProcessForm() {
                             required
                         />
                     </div>
-                    <div className="form-control sm:col-span-2 lg:col-span-3 relative" ref={companyDropdownRef}>
+                    <div
+                        className="form-control sm:col-span-2 lg:col-span-3 relative"
+                        ref={companyDropdownRef}
+                        onBlur={(e) => {
+                            const nextFocused = e.relatedTarget as Node | null;
+                            if (nextFocused && e.currentTarget.contains(nextFocused)) return;
+                            setShowCompanyDropdown(false);
+                            setHighlightedIndex(-1);
+                        }}
+                    >
                         <label className="label">
                             <span className="label-text font-bold">
                                 Nombre de la Empresa {header.isNewCompany && <span className="text-error ml-2">(Creando Nueva)</span>}
@@ -675,7 +691,10 @@ export default function ProcessForm() {
                         />
 
                         {showCompanyDropdown && (
-                            <ul className="menu block w-full bg-base-100 rounded-box shadow-xl border border-base-300 absolute left-0 right-0 top-full mt-1 z-50 max-h-56 overflow-y-auto overflow-x-hidden p-1">
+                            <ul
+                                tabIndex={-1}
+                                className="menu block w-full bg-base-100 rounded-box shadow-xl border border-base-300 absolute left-0 right-0 top-full mt-1 z-50 max-h-56 overflow-y-auto overflow-x-hidden p-1"
+                            >
                                 {filteredCompanies.length > 0 ? (
                                     filteredCompanies.map((comp, idx) => (
                                         <li key={comp.id}>
@@ -710,7 +729,16 @@ export default function ProcessForm() {
                 {/* ESPECIFICACIONES DEL EQUIPO */}
                 <h2 className="text-lg font-semibold mb-3">Especificaciones del Equipo</h2>
                 <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-4 mb-8">
-                    <div className="form-control relative" ref={powerDropdownRef}>
+                    <div
+                        className="form-control relative"
+                        ref={powerDropdownRef}
+                        onBlur={(e) => {
+                            const nextFocused = e.relatedTarget as Node | null;
+                            if (nextFocused && e.currentTarget.contains(nextFocused)) return;
+                            setShowPowerDropdown(false);
+                            setPowerHighlightedIndex(-1);
+                        }}
+                    >
                         <label className="label">
                             <span className="label-text">
                                 Potencia
@@ -734,7 +762,10 @@ export default function ProcessForm() {
                         />
 
                         {showPowerDropdown && (
-                            <ul className="menu block w-full bg-base-100 rounded-box shadow-xl border border-base-300 absolute left-0 right-0 top-full mt-1 z-50 max-h-52 overflow-y-auto overflow-x-hidden p-1">
+                            <ul
+                                tabIndex={-1}
+                                className="menu block w-full bg-base-100 rounded-box shadow-xl border border-base-300 absolute left-0 right-0 top-full mt-1 z-50 max-h-52 overflow-y-auto overflow-x-hidden p-1"
+                            >
                                 {filteredPowers.length > 0 ? (
                                     filteredPowers.map((power, idx) => (
                                         <li key={power.id}>
@@ -788,7 +819,16 @@ export default function ProcessForm() {
                             ))}
                         </select>
                     </div>
-                    <div className="form-control relative" ref={brandDropdownRef}>
+                    <div
+                        className="form-control relative"
+                        ref={brandDropdownRef}
+                        onBlur={(e) => {
+                            const nextFocused = e.relatedTarget as Node | null;
+                            if (nextFocused && e.currentTarget.contains(nextFocused)) return;
+                            setShowBrandDropdown(false);
+                            setBrandHighlightedIndex(-1);
+                        }}
+                    >
                         <label className="label">
                             <span className="label-text">
                                 Marca
@@ -812,7 +852,10 @@ export default function ProcessForm() {
                         />
 
                         {showBrandDropdown && (
-                            <ul className="menu block w-full bg-base-100 rounded-box shadow-xl border border-base-300 absolute left-0 right-0 top-full mt-1 z-50 max-h-52 overflow-y-auto overflow-x-hidden p-1">
+                            <ul
+                                tabIndex={-1}
+                                className="menu block w-full bg-base-100 rounded-box shadow-xl border border-base-300 absolute left-0 right-0 top-full mt-1 z-50 max-h-52 overflow-y-auto overflow-x-hidden p-1"
+                            >
                                 {filteredBrands.length > 0 ? (
                                     filteredBrands.map((brand, idx) => (
                                         <li key={brand.id}>

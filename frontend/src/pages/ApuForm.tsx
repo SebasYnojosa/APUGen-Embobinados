@@ -77,7 +77,7 @@ export default function ApuForm() {
 
     const [activeDropdown, setActiveDropdown] = useState<ResourceDropdown>(null);
     const [highlightedIndex, setHighlightedIndex] = useState(-1);
-    const listsContainerRef = useRef<HTMLDivElement>(null);
+    const activeDropdownContainerRef = useRef<HTMLDivElement | null>(null);
 
     // Control de codificaciones (botón amarillo activo al seleccionar input de código + popups)
     const [selectedIdInput, setSelectedIdInput] = useState<SelectedIdInput>(null);
@@ -128,7 +128,10 @@ export default function ApuForm() {
 
     useEffect(() => {
         const handleClickOutside = (event: MouseEvent) => {
-            if (listsContainerRef.current && !listsContainerRef.current.contains(event.target as Node)) {
+            if (
+                activeDropdownContainerRef.current &&
+                !activeDropdownContainerRef.current.contains(event.target as Node)
+            ) {
                 setActiveDropdown(null);
                 setHighlightedIndex(-1);
             }
@@ -257,6 +260,20 @@ export default function ApuForm() {
     const closeDropdown = () => {
         setActiveDropdown(null);
         setHighlightedIndex(-1);
+    };
+
+    const handleDropdownContainerBlur = (
+        e: React.FocusEvent<HTMLDivElement>,
+        type: 'material' | 'equipment' | 'labor',
+        index: number
+    ) => {
+        const nextFocused = e.relatedTarget as Node | null;
+        if (nextFocused && e.currentTarget.contains(nextFocused)) {
+            return;
+        }
+        if (activeDropdown?.type === type && activeDropdown.index === index) {
+            closeDropdown();
+        }
     };
 
     // ==========================================
@@ -580,6 +597,11 @@ export default function ApuForm() {
         const isOpen = activeDropdown?.type === 'material' && activeDropdown.index === index;
         const matches = isOpen ? getFilteredMaterials(materials[index].description || '') : [];
 
+        if (isOpen && e.key === 'Escape') {
+            closeDropdown();
+            return;
+        }
+
         if (isOpen && matches.length > 0) {
             if (e.key === 'ArrowDown') {
                 e.preventDefault();
@@ -603,10 +625,9 @@ export default function ApuForm() {
                 }
                 return;
             }
-            if (e.key === 'Escape') {
-                closeDropdown();
-                return;
-            }
+        }
+        if (isOpen && e.key === 'Enter') {
+            closeDropdown();
         }
         handleEnterFocus(e, materials[index].isNew ? `input-material-unit-${index}` : `input-material-qty-${index}`);
     };
@@ -704,6 +725,11 @@ export default function ApuForm() {
         const isOpen = activeDropdown?.type === 'equipment' && activeDropdown.index === index;
         const matches = isOpen ? getFilteredEquipments(equipments[index].description || '') : [];
 
+        if (isOpen && e.key === 'Escape') {
+            closeDropdown();
+            return;
+        }
+
         if (isOpen && matches.length > 0) {
             if (e.key === 'ArrowDown') {
                 e.preventDefault();
@@ -727,10 +753,9 @@ export default function ApuForm() {
                 }
                 return;
             }
-            if (e.key === 'Escape') {
-                closeDropdown();
-                return;
-            }
+        }
+        if (isOpen && e.key === 'Enter') {
+            closeDropdown();
         }
         handleEnterFocus(e, equipments[index].isNew ? `input-equipment-price-${index}` : `input-equipment-qty-${index}`);
     };
@@ -826,6 +851,11 @@ export default function ApuForm() {
         const isOpen = activeDropdown?.type === 'labor' && activeDropdown.index === index;
         const matches = isOpen ? getFilteredLabors(labors[index].description || '') : [];
 
+        if (isOpen && e.key === 'Escape') {
+            closeDropdown();
+            return;
+        }
+
         if (isOpen && matches.length > 0) {
             if (e.key === 'ArrowDown') {
                 e.preventDefault();
@@ -849,10 +879,9 @@ export default function ApuForm() {
                 }
                 return;
             }
-            if (e.key === 'Escape') {
-                closeDropdown();
-                return;
-            }
+        }
+        if (isOpen && e.key === 'Enter') {
+            closeDropdown();
         }
         handleEnterFocus(e, labors[index].isNew ? `input-labor-wage-${index}` : `input-labor-qty-${index}`);
     };
@@ -1235,7 +1264,7 @@ export default function ApuForm() {
             </div>
 
             {/* LISTAS DE DETALLES */}
-            <div ref={listsContainerRef} className="flex flex-col gap-6 mb-8">
+            <div className="flex flex-col gap-6 mb-8">
 
                 {/* MATERIALES */}
                 <div className="bg-base-200/50 border border-base-300 p-3.5 sm:p-6 rounded-xl">
@@ -1301,7 +1330,11 @@ export default function ApuForm() {
                                             placeholder="Código"
                                         />
                                     </div>
-                                    <div className="relative col-span-2 sm:col-span-4 lg:col-span-1">
+                                    <div
+                                        ref={isOpen ? activeDropdownContainerRef : undefined}
+                                        onBlur={(e) => handleDropdownContainerBlur(e, 'material', index)}
+                                        className="relative col-span-2 sm:col-span-4 lg:col-span-1"
+                                    >
                                         <span className="lg:hidden text-[11px] font-semibold text-base-content/70 mb-1 block">Descripción</span>
                                         <input
                                             id={`input-material-desc-${index}`}
@@ -1323,7 +1356,10 @@ export default function ApuForm() {
                                             autoComplete="off"
                                         />
                                         {isOpen && (
-                                            <ul className="menu block w-full bg-base-100 rounded-box shadow-xl border border-base-300 absolute left-0 right-0 top-full mt-1 z-50 max-h-56 overflow-y-auto overflow-x-hidden p-1">
+                                            <ul
+                                                tabIndex={-1}
+                                                className="menu block w-full bg-base-100 rounded-box shadow-xl border border-base-300 absolute left-0 right-0 top-full mt-1 z-50 max-h-56 overflow-y-auto overflow-x-hidden p-1"
+                                            >
                                                 {matches.length > 0 ? (
                                                     matches.map((item, mIdx) => (
                                                         <li key={item.id}>
@@ -1448,7 +1484,11 @@ export default function ApuForm() {
                                             placeholder="Código"
                                         />
                                     </div>
-                                    <div className="relative col-span-2 sm:col-span-4 lg:col-span-1">
+                                    <div
+                                        ref={isOpen ? activeDropdownContainerRef : undefined}
+                                        onBlur={(e) => handleDropdownContainerBlur(e, 'equipment', index)}
+                                        className="relative col-span-2 sm:col-span-4 lg:col-span-1"
+                                    >
                                         <span className="lg:hidden text-[11px] font-semibold text-base-content/70 mb-1 block">Descripción</span>
                                         <input
                                             id={`input-equipment-desc-${index}`}
@@ -1470,7 +1510,10 @@ export default function ApuForm() {
                                             autoComplete="off"
                                         />
                                         {isOpen && (
-                                            <ul className="menu block w-full bg-base-100 rounded-box shadow-xl border border-base-300 absolute left-0 right-0 top-full mt-1 z-50 max-h-56 overflow-y-auto overflow-x-hidden p-1">
+                                            <ul
+                                                tabIndex={-1}
+                                                className="menu block w-full bg-base-100 rounded-box shadow-xl border border-base-300 absolute left-0 right-0 top-full mt-1 z-50 max-h-56 overflow-y-auto overflow-x-hidden p-1"
+                                            >
                                                 {matches.length > 0 ? (
                                                     matches.map((item, eIdx) => (
                                                         <li key={item.id}>
@@ -1595,7 +1638,11 @@ export default function ApuForm() {
                                             placeholder="Código"
                                         />
                                     </div>
-                                    <div className="relative col-span-2 sm:col-span-4 lg:col-span-1">
+                                    <div
+                                        ref={isOpen ? activeDropdownContainerRef : undefined}
+                                        onBlur={(e) => handleDropdownContainerBlur(e, 'labor', index)}
+                                        className="relative col-span-2 sm:col-span-4 lg:col-span-1"
+                                    >
                                         <span className="lg:hidden text-[11px] font-semibold text-base-content/70 mb-1 block">Descripción</span>
                                         <input
                                             id={`input-labor-desc-${index}`}
@@ -1617,7 +1664,10 @@ export default function ApuForm() {
                                             autoComplete="off"
                                         />
                                         {isOpen && (
-                                            <ul className="menu block w-full bg-base-100 rounded-box shadow-xl border border-base-300 absolute left-0 right-0 top-full mt-1 z-50 max-h-56 overflow-y-auto overflow-x-hidden p-1">
+                                            <ul
+                                                tabIndex={-1}
+                                                className="menu block w-full bg-base-100 rounded-box shadow-xl border border-base-300 absolute left-0 right-0 top-full mt-1 z-50 max-h-56 overflow-y-auto overflow-x-hidden p-1"
+                                            >
                                                 {matches.length > 0 ? (
                                                     matches.map((item, lIdx) => (
                                                         <li key={item.id}>

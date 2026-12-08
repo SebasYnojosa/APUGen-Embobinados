@@ -632,7 +632,7 @@ class SystemEndToEndIntegrationTest {
             assertEquals(200, backupResp.statusCode());
             String contentDisposition = backupResp.headers().firstValue("Content-Disposition").orElse("");
             assertTrue(contentDisposition.contains(".sql"), "Content-Disposition debe incluir .sql: " + contentDisposition);
-            assertTrue(backupResp.headers().firstValue("X-Backup-Method").isPresent(), "Debe incluir header X-Backup-Method");
+            assertEquals("jdbc-sql", backupResp.headers().firstValue("X-Backup-Method").orElse(""), "Debe usar respaldo JDBC");
             byte[] sqlBytes = backupResp.body();
             assertTrue(sqlBytes.length > 0);
 
@@ -645,18 +645,23 @@ class SystemEndToEndIntegrationTest {
             HttpResponse<String> wrongExtResp = sendMultipartRestore(adminToken, "backup.txt", sqlBytes, adminPass);
             assertEquals(400, wrongExtResp.statusCode());
 
-            // 4. Restauración con SQL inválido -> 400 y rollback atómico intacto
+            // 4. Restauración con SQL inválido o metacomandos -> 400 y rollback atómico intacto
             byte[] badSql = "BEGIN;\nDELETE FROM \"public\".\"users\";\nSELECT * FROM tabla_inexistente_qa;\nCOMMIT;\n"
                     .getBytes(StandardCharsets.UTF_8);
             HttpResponse<String> badSqlResp = sendMultipartRestore(adminToken, "invalid.sql", badSql, adminPass);
             assertEquals(400, badSqlResp.statusCode());
             assertEquals(usersBefore, userRepository.count(), "Rollback atómico HTTP debe preservar todos los registros");
 
+            byte[] metacommandSql = "\\! id\nDELETE FROM \"public\".\"users\";\n".getBytes(StandardCharsets.UTF_8);
+            HttpResponse<String> metaResp = sendMultipartRestore(adminToken, "meta.sql", metacommandSql, adminPass);
+            assertEquals(400, metaResp.statusCode());
+            assertEquals(usersBefore, userRepository.count());
+
             // 5. Restauración real con el respaldo recién descargado -> 200 OK
             HttpResponse<String> restoreResp = sendMultipartRestore(adminToken, "apugen_backup_qa.sql", sqlBytes, adminPass);
             assertEquals(200, restoreResp.statusCode(), restoreResp.body());
             JsonNode restoreJson = mapper.readTree(restoreResp.body());
-            assertNotNull(restoreJson.get("method").asText());
+            assertEquals("jdbc-sql", restoreJson.get("method").asText());
             assertNotNull(restoreJson.get("restoredAt").asText());
             assertEquals(usersBefore, userRepository.count());
         } finally {
