@@ -250,7 +250,25 @@ html.theme-transitioning *::after {
 
 @page {
   size: letter portrait;
-  margin: 0;
+  margin: 9mm;
+  @top-left {
+    content: "";
+  }
+  @top-center {
+    content: "";
+  }
+  @top-right {
+    content: "";
+  }
+  @bottom-left {
+    content: "";
+  }
+  @bottom-center {
+    content: "";
+  }
+  @bottom-right {
+    content: "";
+  }
 }
 
 @media print {
@@ -266,7 +284,7 @@ html.theme-transitioning *::after {
   }
 
   .apu-print-page {
-    padding: 9mm;
+    padding: 0;
     break-after: page;
     page-break-after: always;
   }
