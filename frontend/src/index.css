@@ -248,6 +248,44 @@ html.theme-transitioning *::after {
   justify-content: right;
 }
 
+.apu-print-measuring {
+  display: block !important;
+  position: fixed !important;
+  top: 0 !important;
+  left: -10000px !important;
+  width: 197.9mm !important;
+  visibility: hidden !important;
+  pointer-events: none !important;
+  z-index: -1 !important;
+}
+
+.apu-print-sheet-inner {
+  display: flow-root;
+  width: auto;
+}
+
+.apu-print-sheet-page.apu-print-compact .apu-print-letterhead {
+  padding-bottom: 4px;
+  margin-bottom: 5px;
+}
+
+.apu-print-sheet-page.apu-print-compact .apu-print-logo {
+  height: 64px;
+  margin: 4px 0;
+}
+
+.apu-print-sheet-page.apu-print-compact .apu-sheet-table {
+  margin-bottom: 8px;
+}
+
+.apu-print-sheet-page.apu-print-compact .apu-sheet-summary-table {
+  margin-top: 4px;
+}
+
+.apu-print-sheet-page.apu-print-compact .print-footer-note {
+  margin-top: 4px;
+}
+
 @page {
   size: letter portrait;
   margin: 9mm;
@@ -280,6 +318,8 @@ html.theme-transitioning *::after {
     color: #0f172a !important;
     margin: 0 !important;
     padding: 0 !important;
+    height: auto !important;
+    min-height: 0 !important;
     overflow: visible !important;
   }
 

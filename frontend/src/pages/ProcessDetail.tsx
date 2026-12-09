@@ -6,6 +6,7 @@ import { formatDateTime } from '../utils/dateUtils';
 import { useAuth } from '../context/AuthContext';
 import { useDialog } from '../context/DialogContext';
 import ProcessPrintDocument from '../components/print/ProcessPrintDocument';
+import { fitApuPrintPagesToSinglePage } from '../components/print/printFitUtils';
 import ProcessStatusMenu from '../components/ProcessStatusMenu';
 import {
     getProcessStatusMeta,
@@ -147,6 +148,7 @@ export default function ProcessDetail() {
             document.title = `OBRA_${data.process.code.replace(/[^a-zA-Z0-9_-]/g, '_')}`;
             window.requestAnimationFrame(() => {
                 window.requestAnimationFrame(() => {
+                    fitApuPrintPagesToSinglePage();
                     window.print();
                     window.setTimeout(() => {
                         document.title = previousTitle;

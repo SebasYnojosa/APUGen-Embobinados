@@ -10,6 +10,7 @@ import {
     formatPrintQuantity,
     preloadPrintLogo,
 } from './printFormatters';
+import { registerApuPrintFitListeners } from './printFitUtils';
 
 interface ApuPrintSheetProps {
     data: ServiceResponseDTO;
@@ -24,6 +25,7 @@ export default function ApuPrintSheet({
 }: ApuPrintSheetProps) {
     useEffect(() => {
         preloadPrintLogo();
+        return registerApuPrintFitListeners();
     }, []);
 
     const {
@@ -48,7 +50,8 @@ export default function ApuPrintSheet({
     // const specsSummary = specParts.length > 0 ? specParts.join(',') : 'Sin especificaciones adicionales';
 
     return (
-        <section className="apu-print-page">
+        <section className="apu-print-page apu-print-sheet-page" data-apu-fit-page="true">
+            <div className="apu-print-sheet-inner" data-apu-fit-inner="true">
             {/* MEMBRETE */}
             <header className="apu-print-letterhead">
                 <img
@@ -424,6 +427,7 @@ export default function ApuPrintSheet({
                         {partidaNumber !== undefined ? `Partida ${partidaNumber}${totalPartidas ? ` de ${totalPartidas}` : ''}` : ''}
                     </span>
                 </footer>
+            </div>
             </div>
         </section>
     );

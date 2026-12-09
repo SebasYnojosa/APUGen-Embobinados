@@ -5,6 +5,7 @@ import { formatMotorType } from '../utils/codificationUtils';
 import { formatDateTime } from '../utils/dateUtils';
 import { useAuth } from '../context/AuthContext';
 import ApuPrintSheet from '../components/print/ApuPrintSheet';
+import { fitApuPrintPagesToSinglePage } from '../components/print/printFitUtils';
 import ProcessStatusMenu from '../components/ProcessStatusMenu';
 import { isLockedProcessStatus } from '../utils/processStatusUtils';
 import type { ServiceResponseDTO } from '../types';
@@ -78,6 +79,7 @@ export default function ApuDetail() {
     const handlePrint = () => {
         const previousTitle = document.title;
         document.title = `APU_${service.code.replace(/[^a-zA-Z0-9_-]/g, '_')}`;
+        fitApuPrintPagesToSinglePage();
         window.print();
         window.setTimeout(() => {
             document.title = previousTitle;
