@@ -61,6 +61,7 @@ export default function ProcessForm() {
         companyId: '',
         companyCode: '',
         companyName: '',
+        companyRif: '',
         isNewCompany: false,
         mainProcess: '',
         power: '',
@@ -135,6 +136,7 @@ export default function ProcessForm() {
                     companyId: p.company?.id || '',
                     companyCode: p.company?.code || '',
                     companyName: p.company?.name || '',
+                    companyRif: p.company?.rif || '',
                     isNewCompany: false,
                     mainProcess: p.mainProcess,
                     power: p.power || '',
@@ -220,6 +222,7 @@ export default function ProcessForm() {
             companyId: comp.id,
             companyCode: comp.code,
             companyName: comp.name,
+            companyRif: comp.rif || '',
             isNewCompany: false,
         }));
         setShowCompanyDropdown(false);
@@ -242,7 +245,7 @@ export default function ProcessForm() {
             if (prev.isNewCompany) {
                 return { ...prev, companyName: value };
             }
-            return { ...prev, companyName: value, companyId: '', companyCode: '', isNewCompany: false };
+            return { ...prev, companyName: value, companyId: '', companyCode: '', companyRif: '', isNewCompany: false };
         });
 
         const hasQuery = value.trim().length > 0;
@@ -277,7 +280,7 @@ export default function ProcessForm() {
                 } else {
                     setShowCompanyDropdown(false);
                     setHighlightedIndex(-1);
-                    focusElement('input-power');
+                    focusElement(header.isNewCompany ? 'input-companyRif' : 'input-power');
                 }
                 return;
             }
@@ -288,7 +291,7 @@ export default function ProcessForm() {
             setHighlightedIndex(-1);
         }
 
-        handleEnterFocus(e, 'input-power');
+        handleEnterFocus(e, header.isNewCompany ? 'input-companyRif' : 'input-power');
     };
 
     const handleCompanyAutoFill = (codeToSearch: string) => {
@@ -301,6 +304,7 @@ export default function ProcessForm() {
                 companyId: found.id,
                 companyCode: found.code,
                 companyName: found.name,
+                companyRif: found.rif || '',
                 isNewCompany: false,
             }));
             setShowCompanyDropdown(false);
@@ -315,6 +319,7 @@ export default function ProcessForm() {
                     ...prev,
                     companyId: '',
                     companyName: nameBelongsToExisting ? '' : prev.companyName,
+                    companyRif: nameBelongsToExisting ? '' : prev.companyRif,
                     isNewCompany: true,
                 };
             });
@@ -465,6 +470,22 @@ export default function ProcessForm() {
             focusElement('input-companyCode');
             return;
         }
+        const trimmedCompanyCode = header.companyCode.trim();
+        const existingCompany = catalogCompanies.find(
+            (c) => c.code.toLowerCase() === trimmedCompanyCode.toLowerCase()
+        );
+        const willCreateCompany = !existingCompany && (!header.companyId.trim() || header.isNewCompany);
+
+        if (willCreateCompany && !header.companyRif.trim()) {
+            await showAlert({
+                title: 'RIF requerido',
+                message: 'Ingresa el RIF de la nueva empresa antes de guardar.',
+                variant: 'warning',
+            });
+            focusElement('input-companyRif');
+            return;
+        }
+
         if (isEditing && isLockedProcessStatus(header.status)) {
             const confirmed = await showConfirm(
                 getStatusLockConfirmOptions(header.status, header.code.trim())
@@ -474,18 +495,15 @@ export default function ProcessForm() {
         try {
             setIsSaving(true);
 
-            const trimmedCompanyCode = header.companyCode.trim();
             let resolvedCompanyId = header.companyId.trim();
-            const existingCompany = catalogCompanies.find(
-                (c) => c.code.toLowerCase() === trimmedCompanyCode.toLowerCase()
-            );
 
             if (existingCompany) {
                 resolvedCompanyId = existingCompany.id;
-            } else if (!resolvedCompanyId || header.isNewCompany) {
+            } else if (willCreateCompany) {
                 const createdCompany = await catalogService.createCompany({
                     code: trimmedCompanyCode,
                     name: header.companyName.trim(),
+                    rif: header.companyRif.trim().toUpperCase(),
                 });
                 resolvedCompanyId = createdCompany.id;
                 setCatalogCompanies((prev) => [...prev, createdCompany]);
@@ -658,7 +676,7 @@ export default function ProcessForm() {
                         />
                     </div>
                     <div
-                        className="form-control sm:col-span-2 lg:col-span-3 relative"
+                        className="form-control sm:col-span-2 lg:col-span-2 relative"
                         ref={companyDropdownRef}
                         onBlur={(e) => {
                             const nextFocused = e.relatedTarget as Node | null;
@@ -709,7 +727,10 @@ export default function ProcessForm() {
                                                 }`}
                                             >
                                                 <span className="font-medium truncate">{comp.name}</span>
-                                                <span className="badge badge-ghost badge-sm font-mono shrink-0">{comp.code}</span>
+                                                <span className="flex items-center gap-1.5 shrink-0">
+                                                    {comp.rif && <span className="text-xs font-mono text-base-content/60">{comp.rif}</span>}
+                                                    <span className="badge badge-ghost badge-sm font-mono">{comp.code}</span>
+                                                </span>
                                             </button>
                                         </li>
                                     ))
@@ -723,6 +744,26 @@ export default function ProcessForm() {
                                 )}
                             </ul>
                         )}
+                    </div>
+                    <div className="form-control sm:col-span-3 lg:col-span-1">
+                        <label className="label">
+                            <span className="label-text font-bold">
+                                RIF{header.isNewCompany ? '*' : ''}
+                            </span>
+                        </label>
+                        <input
+                            id="input-companyRif"
+                            type="text"
+                            name="companyRif"
+                            value={header.companyRif}
+                            onChange={handleInputChange}
+                            onKeyDown={(e) => handleEnterFocus(e, 'input-power')}
+                            readOnly={!header.isNewCompany}
+                            required={header.isNewCompany}
+                            maxLength={30}
+                            className={`input input-bordered w-full uppercase ${!header.isNewCompany ? 'bg-base-200/70 text-base-content/75' : ''} ${getHeaderHighlight('companyRif')}`}
+                            placeholder="Ej: J-30022544-5"
+                        />
                     </div>
                 </div>
 

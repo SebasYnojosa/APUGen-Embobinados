@@ -64,3 +64,29 @@ export const calculateWorkHours = (performance?: number | null): number => {
     if (!performance || performance <= 0) return 0;
     return 8 / performance;
 };
+
+export const formatPrintApuShortCode = (
+    serviceCode?: string | null,
+    processCode?: string | null
+): string => {
+    const cleanService = (serviceCode ?? '').trim();
+    if (!cleanService) return '';
+
+    const cleanProcess = (processCode ?? '').trim();
+    if (cleanProcess) {
+        const expectedPrefix = `${cleanProcess}-`;
+        if (
+            cleanService.length > expectedPrefix.length &&
+            cleanService.slice(0, expectedPrefix.length).toLowerCase() === expectedPrefix.toLowerCase()
+        ) {
+            return cleanService.slice(expectedPrefix.length);
+        }
+    }
+
+    const lastDashIndex = cleanService.lastIndexOf('-');
+    if (lastDashIndex !== -1 && lastDashIndex < cleanService.length - 1) {
+        return cleanService.slice(lastDashIndex + 1);
+    }
+
+    return cleanService;
+};

@@ -79,10 +79,12 @@ public class CatalogController {
             throw new RuntimeException("Ya existe una empresa registrada con el código: " + cleanCode);
         }
         String cleanName = validarCampoTextoObligatorio(empresa != null ? empresa.getName() : null, "El nombre de la empresa");
+        String cleanRif = validarRifEmpresa(empresa != null ? empresa.getRif() : null);
 
         Company nueva = new Company();
         nueva.setCode(cleanCode);
         nueva.setName(cleanName);
+        nueva.setRif(cleanRif);
         return ResponseEntity.ok(companyRepository.save(nueva));
     }
 
@@ -101,9 +103,11 @@ public class CatalogController {
             throw new RuntimeException("Ya existe una empresa registrada con el código: " + cleanCode);
         }
         String cleanName = validarCampoTextoObligatorio(detalles != null ? detalles.getName() : null, "El nombre de la empresa");
+        String cleanRif = validarRifEmpresa(detalles != null ? detalles.getRif() : null);
 
         empresa.setCode(cleanCode);
         empresa.setName(cleanName);
+        empresa.setRif(cleanRif);
         empresa.touchUpdatedAt();
 
         return ResponseEntity.ok(companyRepository.save(empresa));
@@ -403,6 +407,17 @@ public class CatalogController {
             throw new RuntimeException(label + " es obligatorio.");
         }
         return rawValue.trim();
+    }
+
+    private String validarRifEmpresa(String rawRif) {
+        if (rawRif == null || rawRif.isBlank()) {
+            throw new RuntimeException("El RIF de la empresa es obligatorio.");
+        }
+        String cleaned = rawRif.trim().toUpperCase();
+        if (cleaned.length() > 30) {
+            throw new RuntimeException("El RIF de la empresa no puede superar los 30 caracteres.");
+        }
+        return cleaned;
     }
 
     // ==========================================

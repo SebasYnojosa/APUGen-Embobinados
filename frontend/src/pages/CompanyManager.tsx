@@ -14,7 +14,7 @@ export default function CompanyManager() {
     const [modalError, setModalError] = useState<string | null>(null);
     const [modalSuccess, setModalSuccess] = useState<string | null>(null);
 
-    const [currentCompany, setCurrentCompany] = useState<{ code: string; name: string }>({ code: '', name: '' });
+    const [currentCompany, setCurrentCompany] = useState<{ code: string; name: string; rif: string }>({ code: '', name: '', rif: '' });
     const [editingId, setEditingId] = useState<string | null>(null);
     const isEditing = editingId !== null;
 
@@ -40,14 +40,14 @@ export default function CompanyManager() {
     const openCreateModal = () => {
         setEditingId(null);
         setModalError(null); setModalSuccess(null);
-        setCurrentCompany({ code: '', name: '' });
+        setCurrentCompany({ code: '', name: '', rif: '' });
         (document.getElementById('modal_company') as HTMLDialogElement)?.showModal();
     };
 
     const openEditModal = (company: Company) => {
         setEditingId(company.id);
         setModalError(null); setModalSuccess(null);
-        setCurrentCompany({ code: company.code, name: company.name });
+        setCurrentCompany({ code: company.code, name: company.name, rif: company.rif || '' });
         (document.getElementById('modal_company') as HTMLDialogElement)?.showModal();
     };
 
@@ -63,6 +63,7 @@ export default function CompanyManager() {
         const payload = {
             code: currentCompany.code.trim(),
             name: currentCompany.name.trim(),
+            rif: currentCompany.rif.trim().toUpperCase(),
         };
 
         try {
@@ -75,7 +76,7 @@ export default function CompanyManager() {
                 const created = await catalogService.createCompany(payload);
                 fetchCompanies();
                 setModalSuccess(`¡Empresa ${created.code} registrada! Puedes registrar otra.`);
-                setCurrentCompany({ code: '', name: '' });
+                setCurrentCompany({ code: '', name: '', rif: '' });
                 document.getElementById('input-comp-code')?.focus();
             }
         } catch (err: any) {
@@ -131,6 +132,9 @@ export default function CompanyManager() {
                                 <span className="font-mono text-xs font-bold badge badge-ghost h-auto py-1 break-all">
                                     {comp.code}
                                 </span>
+                                <span className="font-mono text-xs text-base-content/80">
+                                    <strong>RIF:</strong> {comp.rif}
+                                </span>
                             </div>
                             <p className="font-semibold text-sm sm:text-base break-words">{comp.name}</p>
                             <div className="pt-2 border-t border-base-300/70 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
@@ -155,16 +159,18 @@ export default function CompanyManager() {
                         <tr>
                             <th className="whitespace-nowrap">Código</th>
                             <th>Nombre de la Empresa</th>
+                            <th className="whitespace-nowrap">RIF</th>
                             <th className="whitespace-nowrap">Creado</th>
                             <th className="whitespace-nowrap">Actualizado</th>
                             <th className="text-center whitespace-nowrap">Acciones</th>
                         </tr>
                     </thead>
                     <tbody>
-                    {loading ? <tr><td colSpan={5} className="text-center py-6">Cargando empresas...</td></tr> : companies.length === 0 ? <tr><td colSpan={5} className="text-center py-6">No hay empresas registradas.</td></tr> : companies.map((comp) => (
+                    {loading ? <tr><td colSpan={6} className="text-center py-6">Cargando empresas...</td></tr> : companies.length === 0 ? <tr><td colSpan={6} className="text-center py-6">No hay empresas registradas.</td></tr> : companies.map((comp) => (
                         <tr key={comp.id}>
                             <td className="font-semibold whitespace-nowrap">{comp.code}</td>
                             <td className="break-words">{comp.name}</td>
+                            <td className="font-mono text-xs whitespace-nowrap">{comp.rif}</td>
                             <td className="text-xs text-base-content/70 whitespace-nowrap tabular-nums">{formatDateTime(comp.createdAt)}</td>
                             <td className="text-xs text-base-content/70 whitespace-nowrap tabular-nums">{formatDateTime(comp.updatedAt)}</td>
                             <td className="whitespace-nowrap">
@@ -193,6 +199,10 @@ export default function CompanyManager() {
                         <div className="form-control">
                             <label className="label"><span className="label-text">Nombre de la Empresa*</span></label>
                             <input type="text" name="name" value={currentCompany.name} onChange={handleInputChange} className="input input-bordered w-full" required />
+                        </div>
+                        <div className="form-control">
+                            <label className="label"><span className="label-text">RIF*</span></label>
+                            <input type="text" name="rif" value={currentCompany.rif} onChange={handleInputChange} className="input input-bordered w-full uppercase" placeholder="Ej: J-30022544-5" maxLength={30} required />
                         </div>
                         <div className="modal-action flex-wrap justify-center sm:justify-end gap-2 mt-2">
                             <button type="submit" className="btn btn-primary w-36">{isEditing ? 'Actualizar' : 'Guardar'}</button>

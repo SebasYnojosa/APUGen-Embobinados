@@ -36,6 +36,7 @@ html.theme-transitioning *::after {
   background-color: #ffffff;
   font-size: 8pt;
   line-height: 1.22;
+  text-transform: uppercase;
   -webkit-print-color-adjust: exact;
   print-color-adjust: exact;
 }

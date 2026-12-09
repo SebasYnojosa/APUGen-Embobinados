@@ -311,19 +311,30 @@ class SystemEndToEndIntegrationTest {
         try {
             String token = loginAndGetToken(adminUsername, "AdminCat123!");
 
-            // 1. Empresas
-            String compBody = "{\"code\":\"QA-EMP-" + suffix + "\",\"name\":\"Empresa Técnica QA\"}";
+            // 1. Empresas (RIF obligatorio)
+            assertEquals(400, sendJson("POST", "/api/catalogos/empresas", token,
+                    "{\"code\":\"QA-EMP-" + suffix + "\",\"name\":\"Empresa Sin RIF\"}").statusCode());
+            assertEquals(400, sendJson("POST", "/api/catalogos/empresas", token,
+                    "{\"code\":\"QA-EMP-" + suffix + "\",\"name\":\"Empresa RIF Blanco\",\"rif\":\"   \"}").statusCode());
+
+            String compBody = "{\"code\":\"QA-EMP-" + suffix + "\",\"name\":\"Empresa Técnica QA\",\"rif\":\"j-30022544-5\"}";
             HttpResponse<String> compResp = sendJson("POST", "/api/catalogos/empresas", token, compBody);
             assertEquals(200, compResp.statusCode(), compResp.body());
-            companyId = mapper.readTree(compResp.body()).get("id").asText();
+            JsonNode compJson = mapper.readTree(compResp.body());
+            companyId = compJson.get("id").asText();
             assertUuid(companyId, "Company.id");
+            assertEquals("J-30022544-5", compJson.get("rif").asText());
             assertEquals(400, sendJson("POST", "/api/catalogos/empresas", token, compBody).statusCode());
             // Búsqueda sin acento debe encontrar "Técnica"
             HttpResponse<String> compSearch = sendJson("GET", "/api/catalogos/empresas/porNombre?nombre=Tecnica", token, null);
             assertEquals(200, compSearch.statusCode());
             assertTrue(compSearch.body().contains(companyId));
-            assertEquals(200, sendJson("PUT", "/api/catalogos/empresas?id=" + encode(companyId), token,
+            assertEquals(400, sendJson("PUT", "/api/catalogos/empresas?id=" + encode(companyId), token,
                     "{\"code\":\"QA-EMP-" + suffix + "\",\"name\":\"Empresa QA Editada\"}").statusCode());
+            HttpResponse<String> compUpdateResp = sendJson("PUT", "/api/catalogos/empresas?id=" + encode(companyId), token,
+                    "{\"code\":\"QA-EMP-" + suffix + "\",\"name\":\"Empresa QA Editada\",\"rif\":\"j-40012345-6\"}");
+            assertEquals(200, compUpdateResp.statusCode(), compUpdateResp.body());
+            assertEquals("J-40012345-6", mapper.readTree(compUpdateResp.body()).get("rif").asText());
 
             // 2. Materiales
             String matBody = "{\"code\":\"QA-MAT-" + suffix + "\",\"description\":\"Alambre Esmaltado QA\",\"unit\":\"Kg\",\"baseCost\":18.50,\"paraTipoM\":\"pequeño\"}";
@@ -430,7 +441,7 @@ class SystemEndToEndIntegrationTest {
             String token = loginAndGetToken(adminUsername, "AdminApu123!");
 
             companyId = mapper.readTree(sendJson("POST", "/api/catalogos/empresas", token,
-                    "{\"code\":\"QA-C-" + suffix + "\",\"name\":\"Industrias Eléctricas QA\"}").body()).get("id").asText();
+                    "{\"code\":\"QA-C-" + suffix + "\",\"name\":\"Industrias Eléctricas QA\",\"rif\":\"J-30111222-3\"}").body()).get("id").asText();
             matSmallId = mapper.readTree(sendJson("POST", "/api/catalogos/materiales", token,
                     "{\"code\":\"QA-MPQ-" + suffix + "\",\"description\":\"Cobre Pequeño QA\",\"unit\":\"Kg\",\"baseCost\":25.00,\"paraTipoM\":\"pequeño\"}").body()).get("id").asText();
             matLargeId = mapper.readTree(sendJson("POST", "/api/catalogos/materiales", token,
@@ -703,7 +714,7 @@ class SystemEndToEndIntegrationTest {
 
             // 1. CATALOG_EDITOR SÍ puede crear, editar y borrar en catálogos
             HttpResponse<String> compResp = sendJson("POST", "/api/catalogos/empresas", editorToken,
-                    "{\"code\":\"QA-CE-" + suffix + "\",\"name\":\"Empresa Editor QA\"}");
+                    "{\"code\":\"QA-CE-" + suffix + "\",\"name\":\"Empresa Editor QA\",\"rif\":\"J-30999888-7\"}");
             assertEquals(200, compResp.statusCode(), compResp.body());
             companyId = mapper.readTree(compResp.body()).get("id").asText();
 

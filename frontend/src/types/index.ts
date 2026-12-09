@@ -5,6 +5,7 @@ export interface Company {
     id: string;
     code: string;
     name: string;
+    rif: string;
     createdAt?: string;
     updatedAt?: string;
 }
@@ -12,6 +13,7 @@ export interface Company {
 export interface CompanyRequest {
     code: string;
     name: string;
+    rif: string;
 }
 
 export interface Brand {

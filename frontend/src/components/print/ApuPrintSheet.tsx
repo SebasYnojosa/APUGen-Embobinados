@@ -3,6 +3,7 @@ import type { ServiceResponseDTO } from '../../types';
 import {
     COMPANY_LOGO_SRC,
     COMPANY_NAME,
+    formatPrintApuShortCode,
     formatPrintDecimal,
     formatPrintFactor,
     formatPrintMoney,
@@ -93,7 +94,7 @@ export default function ApuPrintSheet({
                         </td>
                         <td className="apu-sheet-meta-label">Código APU:</td>
                         <td className="apu-sheet-meta-value apu-sheet-center" style={{ fontWeight: 700 }}>
-                            {service.code}
+                            {formatPrintApuShortCode(service.code, process.code)}
                         </td>
                     </tr>
                     <tr>

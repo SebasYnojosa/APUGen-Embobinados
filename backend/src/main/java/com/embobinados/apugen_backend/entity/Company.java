@@ -22,4 +22,7 @@ public class Company extends AuditableEntity {
 
     @Column(nullable = false, length = 255)
     private String name;
+
+    @Column(name = "rif", nullable = false, length = 30)
+    private String rif;
 }
