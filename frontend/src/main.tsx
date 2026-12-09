@@ -12,12 +12,13 @@ createRoot(document.getElementById('root')!).render(
   <StrictMode>
     <BrowserRouter>
       <ThemeProvider>
-        <DialogProvider>
-          <AuthProvider>
-            <App />
-            <ServerWaitingOverlay />
-          </AuthProvider>
-        </DialogProvider>
+        <ServerWaitingOverlay>
+          <DialogProvider>
+            <AuthProvider>
+              <App />
+            </AuthProvider>
+          </DialogProvider>
+        </ServerWaitingOverlay>
       </ThemeProvider>
     </BrowserRouter>
   </StrictMode>,

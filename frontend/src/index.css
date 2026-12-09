@@ -27,6 +27,43 @@ html.theme-transitioning *::after {
   transition-timing-function: ease !important;
 }
 
+html.apu-server-locked,
+body.apu-server-locked {
+  overflow: hidden !important;
+  overscroll-behavior: none !important;
+  touch-action: none !important;
+}
+
+dialog.apu-server-waiting-dialog[open] {
+  position: fixed;
+  inset: 0;
+  z-index: 9999;
+  width: 100vw;
+  height: 100dvh;
+  max-width: none;
+  max-height: none;
+  margin: 0;
+  padding: 1rem;
+  border: 0;
+  overflow: hidden;
+  overscroll-behavior: none;
+  touch-action: none;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+dialog.apu-server-waiting-dialog::backdrop {
+  background: transparent;
+}
+
+@media print {
+  dialog.apu-server-waiting-dialog,
+  dialog.apu-server-waiting-dialog[open] {
+    display: none !important;
+  }
+}
+
 /* ============================================================
    PLANTILLA DE IMPRESIÓN TIPO EXCEL (APUs Y RESUMEN DE OBRA)
    ============================================================ */
