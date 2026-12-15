@@ -188,7 +188,7 @@ export default function ApuPrintSheet({
                     <tr className="apu-sheet-unit-row">
                         <td colSpan={2} />
                         <td colSpan={2} className="apu-sheet-unit-box" style={{ textAlign: 'right' }}>
-                            Costo Unitario Materiales
+                            Costo Unitario
                         </td>
                         <td className="apu-sheet-unit-box apu-sheet-center">USD</td>
                         <td className="apu-sheet-unit-box apu-sheet-num">
@@ -247,18 +247,16 @@ export default function ApuPrintSheet({
                 </tbody>
                 <tfoot>
                     <tr className="apu-sheet-subtotal-row">
-                        <td colSpan={4} style={{ textAlign: 'right' }}>
+                        <td colSpan={5} style={{ textAlign: 'right' }}>
                             Total Equipos
                         </td>
-                        <td className="apu-sheet-center">USD/Día</td>
                         <td className="apu-sheet-num">{formatPrintMoney(totalEquipmentsDaily)}</td>
                     </tr>
                     <tr className="apu-sheet-unit-row">
                         <td colSpan={2} />
                         <td colSpan={2} className="apu-sheet-unit-box" style={{ textAlign: 'right' }}>
-                            Costo Unitario Equipos
+                            Costo Unitario
                         </td>
-                        <td className="apu-sheet-unit-box apu-sheet-center">USD</td>
                         <td className="apu-sheet-unit-box apu-sheet-num">
                             {formatPrintMoney(service.equipmentUnitCost)}
                         </td>
@@ -315,17 +313,23 @@ export default function ApuPrintSheet({
                 </tbody>
                 <tfoot>
                     <tr className="apu-sheet-subtotal-row">
-                        <td colSpan={5} style={{ textAlign: 'right' }}>
+                        <td colSpan={4} style={{ textAlign: 'right' }}>
                             Total en Mano de Obra
+                        </td>
+                        <td>
+                            USD/Día
                         </td>
                         <td className="apu-sheet-num">{formatPrintMoney(totalLaborsBase)}</td>
                     </tr>
                     <tr>
-                        <td colSpan={3} className="apu-sheet-num" style={{ fontWeight: 600, backgroundColor: '#f8fafc' }}>
-                            {formatPrintPercentNumber(service.socialLawsPercentage)} %
+                        <td colSpan={2} className="apu-sheet-num" style={{ fontWeight: 600, backgroundColor: '#f8fafc' }}>
+                            {formatPrintPercentNumber(service.socialLawsPercentage)}
                         </td>
-                        <td colSpan={2} style={{ fontWeight: 600, backgroundColor: '#f8fafc', textAlign: 'right'}}>
-                            Leyes Sociales
+                        <td colSpan={1} style={{ fontWeight: 600, backgroundColor: '#f8fafc', textAlign: 'right'}}>
+                            % Leyes Sociales
+                        </td>
+                        <td>
+                            USD/Día
                         </td>
                         <td className="apu-sheet-num" style={{ fontWeight: 600, backgroundColor: '#f8fafc' }}>
                             {formatPrintMoney(socialLawsCost)}
