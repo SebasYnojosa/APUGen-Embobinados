@@ -257,6 +257,9 @@ export default function ApuPrintSheet({
                         <td colSpan={2} className="apu-sheet-unit-box" style={{ textAlign: 'right' }}>
                             Costo Unitario
                         </td>
+                        <td className="apu-sheet-unit-box" style={{ textAlign: 'center' }}>
+                            USD
+                        </td>
                         <td className="apu-sheet-unit-box apu-sheet-num">
                             {formatPrintMoney(service.equipmentUnitCost)}
                         </td>
