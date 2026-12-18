@@ -161,7 +161,7 @@ export default function ChangePasswordModal({
                         {forced ? (
                             <button
                                 type="button"
-                                className="btn btn-ghost whitespace-nowrap w-44"
+                                className="btn apu-btn-action btn-error w-44"
                                 onClick={logout}
                                 disabled={submitting}
                             >
@@ -170,7 +170,7 @@ export default function ChangePasswordModal({
                         ) : (
                             <button
                                 type="button"
-                                className="btn whitespace-nowrap w-44"
+                                className="btn apu-btn-action btn-neutral w-44"
                                 onClick={handleClose}
                                 disabled={submitting}
                             >
@@ -179,7 +179,7 @@ export default function ChangePasswordModal({
                         )}
                         <button
                             type="submit"
-                            className="btn btn-primary whitespace-nowrap w-44"
+                            className="btn apu-btn-action btn-primary w-44"
                             disabled={submitting}
                         >
                             {submitting ? (

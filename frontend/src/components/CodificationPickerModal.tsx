@@ -61,7 +61,7 @@ export default function CodificationPickerModal({
                     {onRequestCreate && (
                         <button
                             type="button"
-                            className="btn btn-xs btn-outline btn-primary self-center sm:self-auto whitespace-nowrap w-32 shrink-0"
+                            className="btn apu-btn-action btn-xs btn-primary self-center sm:self-auto w-32 shrink-0"
                             onClick={() => {
                                 onClose();
                                 onRequestCreate();
@@ -109,7 +109,7 @@ export default function CodificationPickerModal({
                 </div>
 
                 <div className="modal-action flex-wrap justify-center sm:justify-end mt-4">
-                    <button type="button" className="btn btn-sm whitespace-nowrap w-36" onClick={onClose}>
+                    <button type="button" className="btn apu-btn-action btn-neutral btn-sm w-36" onClick={onClose}>
                         Cerrar
                     </button>
                 </div>

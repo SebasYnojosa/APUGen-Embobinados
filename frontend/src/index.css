@@ -65,6 +65,141 @@ dialog.apu-server-waiting-dialog::backdrop {
 }
 
 /* ============================================================
+   TABLAS DE LA INTERFAZ (CABECERAS Y COLUMNAS)
+   ============================================================ */
+.table {
+  --apu-table-border: color-mix(in oklch, var(--color-base-content) 18%, transparent);
+  --apu-table-header-bottom: color-mix(in oklch, var(--color-base-content) 22%, transparent);
+}
+
+.table thead th {
+  text-align: center;
+  white-space: nowrap;
+  background-color: var(--color-base-200);
+  border-top: 1px solid var(--apu-table-border);
+  border-bottom: 1px solid var(--apu-table-header-bottom);
+  border-right: 1px solid var(--apu-table-border);
+}
+
+.table thead th:first-child {
+  border-left: 1px solid var(--apu-table-border);
+  border-top-left-radius: 0.375rem;
+}
+
+.table thead th:last-child {
+  border-top-right-radius: 0.375rem;
+}
+
+.table tbody td,
+.table tfoot td {
+  border-right: 1px solid var(--apu-table-border);
+  border-bottom: 0;
+}
+
+.table tbody td:first-child,
+.table tfoot td:first-child {
+  border-left: 1px solid var(--apu-table-border);
+}
+
+.table tfoot tr:first-child td {
+  border-top: 1px solid var(--apu-table-border);
+}
+
+.table tbody:last-child tr:last-child td,
+.table tfoot:last-child tr:last-child td {
+  border-bottom: 1px solid var(--apu-table-border);
+}
+
+.table tbody:last-child tr:last-child td:first-child,
+.table tfoot:last-child tr:last-child td:first-child {
+  border-bottom-left-radius: 0.375rem;
+}
+
+.table tbody:last-child tr:last-child td:last-child,
+.table tfoot:last-child tr:last-child td:last-child {
+  border-bottom-right-radius: 0.375rem;
+}
+
+/* ============================================================
+   BOTONES RELLENOS CON ELEVACIÓN (FUERA Y DENTRO DE TABLAS)
+   ============================================================ */
+.apu-btn-action,
+.apu-btn-table {
+  font-weight: 600;
+  white-space: nowrap;
+  border-style: solid;
+  border-width: 1px;
+  transition-property: transform, box-shadow, filter, background-color, border-color, color;
+  transition-duration: 180ms;
+  transition-timing-function: cubic-bezier(0.22, 1, 0.36, 1);
+  will-change: transform, box-shadow;
+}
+
+.apu-btn-action {
+  box-shadow: 0 2px 4px -1px rgb(0 0 0 / 0.14);
+}
+
+.apu-btn-table {
+  --fontsize: 0.72rem;
+  --btn-p: 0.55rem;
+  --size: calc(var(--size-field, 0.25rem) * 6.5);
+  box-shadow: 0 1px 3px -1px rgb(0 0 0 / 0.14);
+}
+
+@media (hover: hover) {
+  .apu-btn-action:not(:disabled, .btn-disabled, [aria-disabled="true"]):hover {
+    --btn-bg: color-mix(in oklab, var(--btn-color, var(--color-base-200)), white 10%);
+    transform: translateY(-2.5px);
+    filter: brightness(1.04);
+    box-shadow:
+      0 8px 16px -4px color-mix(in oklch, var(--btn-color, var(--color-base-content)) 38%, transparent),
+      0 3px 6px -2px rgb(0 0 0 / 0.18);
+  }
+
+  .apu-btn-table:not(:disabled, .btn-disabled, [aria-disabled="true"]):hover {
+    --btn-bg: color-mix(in oklab, var(--btn-color, var(--color-base-200)), white 10%);
+    transform: translateY(-2px);
+    filter: brightness(1.04);
+    box-shadow:
+      0 5px 12px -3px color-mix(in oklch, var(--btn-color, var(--color-base-content)) 40%, transparent),
+      0 2px 5px -1px rgb(0 0 0 / 0.16);
+  }
+}
+
+.apu-btn-action:not(:disabled, .btn-disabled, [aria-disabled="true"]):focus-visible {
+  --btn-bg: color-mix(in oklab, var(--btn-color, var(--color-base-200)), white 10%);
+  transform: translateY(-2.5px);
+  filter: brightness(1.04);
+  box-shadow:
+    0 8px 16px -4px color-mix(in oklch, var(--btn-color, var(--color-base-content)) 38%, transparent),
+    0 3px 6px -2px rgb(0 0 0 / 0.18);
+}
+
+.apu-btn-table:not(:disabled, .btn-disabled, [aria-disabled="true"]):focus-visible {
+  --btn-bg: color-mix(in oklab, var(--btn-color, var(--color-base-200)), white 10%);
+  transform: translateY(-2px);
+  filter: brightness(1.04);
+  box-shadow:
+    0 5px 12px -3px color-mix(in oklch, var(--btn-color, var(--color-base-content)) 40%, transparent),
+    0 2px 5px -1px rgb(0 0 0 / 0.16);
+}
+
+.apu-btn-action:not(:disabled, .btn-disabled, [aria-disabled="true"]):active,
+.apu-btn-table:not(:disabled, .btn-disabled, [aria-disabled="true"]):active {
+  translate: none;
+  transform: translateY(0);
+  filter: brightness(0.96);
+  box-shadow: 0 1px 2px 0 rgb(0 0 0 / 0.14);
+}
+
+.apu-btn-action:is(:disabled, .btn-disabled, [aria-disabled="true"]),
+.apu-btn-table:is(:disabled, .btn-disabled, [aria-disabled="true"]) {
+  transform: none;
+  filter: none;
+  box-shadow: none;
+}
+
+/* ============================================================
    PLANTILLA DE IMPRESIÓN TIPO EXCEL (APUs Y RESUMEN DE OBRA)
    ============================================================ */
 .apu-print-root {

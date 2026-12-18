@@ -22,7 +22,6 @@ export default function ApuList() {
     const [processes, setProcesses] = useState<Process[]>([]);
     const [loading, setLoading] = useState<boolean>(true);
     const [error, setError] = useState<string | null>(null);
-    const [activeQuickCreate, setActiveQuickCreate] = useState<'power' | 'brand' | null>(null);
     const [statusFilter, setStatusFilter] = useState<'all' | ProcessStatus>('all');
     const [updatingStatusId, setUpdatingStatusId] = useState<string | null>(null);
 
@@ -123,37 +122,21 @@ export default function ApuList() {
 
     return (
         <div className="p-4 sm:p-6 bg-base-100 rounded-box shadow max-w-7xl mx-auto border border-base-200">
-            <div className="flex flex-col lg:flex-row lg:items-start lg:justify-between gap-4 mb-3 lg:mb-5">
+            <div className="flex flex-col lg:flex-row lg:items-start lg:justify-between gap-4 mb-4 sm:mb-5">
                 <div className="min-w-0">
                     <h1 className="text-xl sm:text-2xl font-bold">Listado de Procesos (Obras)</h1>
                     <p className="text-sm text-base-content/70">
                         Órdenes de trabajo y sus servicios (APUs) registrados.
                     </p>
                 </div>
-                <div className="flex flex-wrap justify-center items-start gap-3 sm:gap-4 lg:flex-col lg:items-end lg:justify-start lg:gap-2 w-full lg:w-auto">
+                <div className="flex flex-wrap justify-center lg:justify-end items-start gap-2 w-full lg:w-auto shrink-0">
                     {canManageProcesses && (
-                        <Link to="/apus/nuevo" className="btn btn-primary btn-sm whitespace-nowrap w-48">
+                        <Link to="/apus/nuevo" className="btn apu-btn-action btn-primary btn-sm w-48">
                             + Nuevo Proceso
                         </Link>
                     )}
-                    <QuickPowerButton
-                        buttonClassName="w-48"
-                        isOpen={activeQuickCreate === 'power'}
-                        onOpenChange={(open) =>
-                            setActiveQuickCreate((prev) =>
-                                open ? 'power' : prev === 'power' ? null : prev
-                            )
-                        }
-                    />
-                    <QuickBrandButton
-                        buttonClassName="w-48"
-                        isOpen={activeQuickCreate === 'brand'}
-                        onOpenChange={(open) =>
-                            setActiveQuickCreate((prev) =>
-                                open ? 'brand' : prev === 'brand' ? null : prev
-                            )
-                        }
-                    />
+                    <QuickPowerButton buttonClassName="w-48" />
+                    <QuickBrandButton buttonClassName="w-48" />
                 </div>
             </div>
 
@@ -272,7 +255,7 @@ export default function ApuList() {
                                     <div className="flex flex-wrap items-center justify-center sm:justify-end gap-1.5">
                                         <Link
                                             to={`/apus/detalle?id=${encodeURIComponent(proc.id)}`}
-                                            className="btn btn-xs btn-outline btn-info whitespace-nowrap w-20"
+                                            className="btn apu-btn-table btn-info w-20"
                                             title="Ver obra y servicios"
                                         >
                                             Ver Obra
@@ -282,14 +265,14 @@ export default function ApuList() {
                                                 {!isLocked && (
                                                     <Link
                                                         to={`/apus/editar?id=${encodeURIComponent(proc.id)}`}
-                                                        className="btn btn-xs btn-outline btn-warning whitespace-nowrap w-20"
+                                                        className="btn apu-btn-table btn-warning w-20"
                                                     >
                                                         Editar
                                                     </Link>
                                                 )}
                                                 <button
                                                     type="button"
-                                                    className="btn btn-xs btn-outline btn-error whitespace-nowrap w-20"
+                                                    className="btn apu-btn-table btn-error w-20"
                                                     onClick={() => handleDelete(proc)}
                                                 >
                                                     Eliminar
@@ -309,15 +292,15 @@ export default function ApuList() {
                 <table className="table table-zebra table-sm w-full [&_th]:px-2.5 [&_td]:px-2.5">
                     <thead>
                     <tr>
-                        <th className="whitespace-nowrap">Orden / Solicitud</th>
-                        <th>Empresa</th>
-                        <th>Proceso Principal</th>
-                        <th title="Marca / Potencia / Tipo">Equipo</th>
+                        <th className="text-center whitespace-nowrap">Orden / Solicitud</th>
+                        <th className="text-center whitespace-nowrap">Empresa</th>
+                        <th className="text-center whitespace-nowrap">Proceso Principal</th>
+                        <th className="text-center whitespace-nowrap" title="Marca / Potencia / Tipo">Equipo</th>
                         <th className="text-center whitespace-nowrap">Estado</th>
                         <th className="text-center whitespace-nowrap">Servicios</th>
-                        <th className="text-right whitespace-nowrap">Total</th>
+                        <th className="text-center whitespace-nowrap">Total</th>
                         <th className="text-center whitespace-nowrap">Acciones</th>
-                        <th className="whitespace-nowrap">Fechas</th>
+                        <th className="text-center whitespace-nowrap">Fechas</th>
                     </tr>
                     </thead>
                     <tbody>
@@ -361,10 +344,10 @@ export default function ApuList() {
                                         ${totalProposed.toLocaleString('en-US')}
                                     </td>
                                     <td className="whitespace-nowrap">
-                                        <div className="flex items-center justify-center gap-1">
+                                        <div className="flex items-center justify-center gap-1.5">
                                             <Link
                                                 to={`/apus/detalle?id=${encodeURIComponent(proc.id)}`}
-                                                className="btn btn-xs btn-outline btn-info whitespace-nowrap w-[4.5rem] px-1.5"
+                                                className="btn apu-btn-table btn-info w-[4.5rem] px-1.5"
                                                 title="Ver obra y servicios"
                                             >
                                                 Ver Obra
@@ -374,14 +357,14 @@ export default function ApuList() {
                                                     {!isLocked && (
                                                         <Link
                                                             to={`/apus/editar?id=${encodeURIComponent(proc.id)}`}
-                                                            className="btn btn-xs btn-outline btn-warning whitespace-nowrap w-[4.5rem] px-1.5"
+                                                            className="btn apu-btn-table btn-warning w-[4.5rem] px-1.5"
                                                         >
                                                             Editar
                                                         </Link>
                                                     )}
                                                     <button
                                                         type="button"
-                                                        className="btn btn-xs btn-outline btn-error whitespace-nowrap w-[4.5rem] px-1.5"
+                                                        className="btn apu-btn-table btn-error w-[4.5rem] px-1.5"
                                                         onClick={() => handleDelete(proc)}
                                                     >
                                                         Eliminar

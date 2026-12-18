@@ -127,7 +127,7 @@ export default function CreateCodificationModal({
                             value={code}
                             onChange={(e) => setCode(e.target.value.toUpperCase().replace(/\s/g, ''))}
                             placeholder="Ej: DES, BAR"
-                            className="input input-bordered font-mono uppercase tracking-widest w-full"
+                            className="input input-bordered uppercase w-full"
                             required
                             disabled={submitting}
                         />
@@ -177,7 +177,7 @@ export default function CreateCodificationModal({
                     <div className="modal-action flex-wrap justify-center sm:justify-end gap-2 mt-2">
                         <button
                             type="button"
-                            className="btn whitespace-nowrap w-36"
+                            className="btn apu-btn-action btn-neutral w-36"
                             onClick={onClose}
                             disabled={submitting}
                         >
@@ -185,7 +185,7 @@ export default function CreateCodificationModal({
                         </button>
                         <button
                             type="submit"
-                            className="btn btn-primary whitespace-nowrap w-36"
+                            className="btn apu-btn-action btn-primary w-36"
                             disabled={submitting}
                         >
                             {submitting ? (

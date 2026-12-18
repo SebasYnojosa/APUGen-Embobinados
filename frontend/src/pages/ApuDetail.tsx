@@ -51,7 +51,7 @@ export default function ApuDetail() {
         return (
             <div className="max-w-4xl mx-auto mt-8 alert alert-error shadow-lg">
                 <span>{error || 'Servicio no encontrado'}</span>
-                <button className="btn btn-sm" onClick={() => navigate('/apus')}>Volver al inicio</button>
+                <button className="btn apu-btn-action btn-neutral btn-sm" onClick={() => navigate('/apus')}>Volver al inicio</button>
             </div>
         );
     }
@@ -90,7 +90,7 @@ export default function ApuDetail() {
         <>
         <div className="max-w-6xl mx-auto p-3 sm:p-4 space-y-5 sm:space-y-6 print:hidden">
             {/* ENCABEZADO Y ACCIONES */}
-            <div className="flex flex-col lg:flex-row lg:justify-between lg:items-center gap-4 bg-base-100 p-4 sm:p-6 rounded-box shadow border border-base-200">
+            <div className="flex flex-col xl:flex-row xl:justify-between xl:items-center gap-4 bg-base-100 p-4 sm:p-6 rounded-box shadow border border-base-200">
                 <div className="min-w-0">
                     <div className="flex flex-wrap items-center gap-2 mb-2">
                         <div className="badge badge-primary font-bold">APU Servicio</div>
@@ -106,10 +106,10 @@ export default function ApuDetail() {
                         <span><strong>Última actualización:</strong> {formatDateTime(service.updatedAt)}</span>
                     </p>
                 </div>
-                <div className="flex flex-wrap justify-center gap-2.5 sm:gap-3 lg:flex-col lg:items-end lg:justify-start lg:gap-2 w-full lg:w-auto shrink-0">
+                <div className="flex flex-wrap justify-center xl:justify-end items-center gap-2 w-full xl:w-auto shrink-0">
                     <button
                         type="button"
-                        className="btn btn-outline btn-sm whitespace-nowrap w-48"
+                        className="btn apu-btn-action btn-neutral btn-sm w-48"
                         onClick={() => navigate(`/apus/detalle?id=${encodeURIComponent(process.id)}`)}
                     >
                         Volver a la Obra
@@ -117,13 +117,13 @@ export default function ApuDetail() {
                     {canEditService && (
                         <button
                             type="button"
-                            className="btn btn-warning btn-outline btn-sm whitespace-nowrap w-48"
+                            className="btn apu-btn-action btn-warning btn-sm w-48"
                             onClick={() => navigate(`/apus/servicio/editar?serviceId=${encodeURIComponent(service.id)}`)}
                         >
                             Editar Servicio
                         </button>
                     )}
-                    <button type="button" className="btn btn-primary btn-sm whitespace-nowrap w-48" onClick={handlePrint}>
+                    <button type="button" className="btn apu-btn-action btn-secondary btn-sm w-48" onClick={handlePrint}>
                         🖨️ Imprimir / PDF
                     </button>
                 </div>
@@ -237,15 +237,15 @@ export default function ApuDetail() {
 
                     {/* Tabla escritorio y print */}
                     <div className="hidden md:block print:block overflow-x-auto">
-                        <table className="table table-sm table-zebra w-full">
+                        <table className="table table-zebra table-sm w-full [&_th]:px-2.5 [&_td]:px-2.5">
                             <thead>
-                            <tr className="bg-base-200">
-                                <th className="whitespace-nowrap">Código</th>
-                                <th>Descripción</th>
-                                <th className="whitespace-nowrap">Unidad</th>
-                                <th className="whitespace-nowrap">Costo Aplicado</th>
-                                <th className="whitespace-nowrap">Cantidad</th>
-                                <th className="text-right whitespace-nowrap">Subtotal</th>
+                            <tr>
+                                <th className="text-center whitespace-nowrap">Código</th>
+                                <th className="text-center whitespace-nowrap">Descripción</th>
+                                <th className="text-center whitespace-nowrap">Unidad</th>
+                                <th className="text-center whitespace-nowrap">Costo Aplicado</th>
+                                <th className="text-center whitespace-nowrap">Cantidad</th>
+                                <th className="text-center whitespace-nowrap">Subtotal</th>
                             </tr>
                             </thead>
                             <tbody>
@@ -318,15 +318,15 @@ export default function ApuDetail() {
 
                     {/* Tabla escritorio y print */}
                     <div className="hidden md:block print:block overflow-x-auto">
-                        <table className="table table-sm table-zebra w-full">
+                        <table className="table table-zebra table-sm w-full [&_th]:px-2.5 [&_td]:px-2.5">
                             <thead>
-                            <tr className="bg-base-200">
-                                <th className="whitespace-nowrap">Código</th>
-                                <th>Descripción</th>
-                                <th className="whitespace-nowrap">Valor Base</th>
-                                <th className="whitespace-nowrap">Depreciación</th>
-                                <th className="whitespace-nowrap">Cantidad</th>
-                                <th className="text-right whitespace-nowrap">Costo Uso Diario</th>
+                            <tr>
+                                <th className="text-center whitespace-nowrap">Código</th>
+                                <th className="text-center whitespace-nowrap">Descripción</th>
+                                <th className="text-center whitespace-nowrap">Valor Base</th>
+                                <th className="text-center whitespace-nowrap">Depreciación</th>
+                                <th className="text-center whitespace-nowrap">Cantidad</th>
+                                <th className="text-center whitespace-nowrap">Costo Uso Diario</th>
                             </tr>
                             </thead>
                             <tbody>
@@ -406,14 +406,14 @@ export default function ApuDetail() {
 
                     {/* Tabla escritorio y print */}
                     <div className="hidden md:block print:block overflow-x-auto">
-                        <table className="table table-sm table-zebra w-full">
+                        <table className="table table-zebra table-sm w-full [&_th]:px-2.5 [&_td]:px-2.5">
                             <thead>
-                            <tr className="bg-base-200">
-                                <th className="whitespace-nowrap">Código</th>
-                                <th>Cargo</th>
-                                <th className="whitespace-nowrap">Salario Aplicado</th>
-                                <th className="whitespace-nowrap">Dotación</th>
-                                <th className="text-right whitespace-nowrap">Costo Diario</th>
+                            <tr>
+                                <th className="text-center whitespace-nowrap">Código</th>
+                                <th className="text-center whitespace-nowrap">Cargo</th>
+                                <th className="text-center whitespace-nowrap">Salario Aplicado</th>
+                                <th className="text-center whitespace-nowrap">Dotación</th>
+                                <th className="text-center whitespace-nowrap">Costo Diario</th>
                             </tr>
                             </thead>
                             <tbody>

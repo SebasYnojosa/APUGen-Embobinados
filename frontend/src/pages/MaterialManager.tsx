@@ -265,7 +265,7 @@ export default function MaterialManager() {
                         Administra los insumos y costos base para los APUs.
                     </p>
                 </div>
-                <button className="btn btn-primary btn-sm self-center sm:self-auto whitespace-nowrap w-48" onClick={openCreateModal}>
+                <button className="btn apu-btn-action btn-primary btn-sm self-center sm:self-auto w-48" onClick={openCreateModal}>
                     + Nuevo Material
                 </button>
             </div>
@@ -322,14 +322,14 @@ export default function MaterialManager() {
                                 <div className="flex flex-wrap items-center justify-center sm:justify-end gap-1.5">
                                     <button
                                         type="button"
-                                        className="btn btn-xs btn-outline btn-info whitespace-nowrap w-20"
+                                        className="btn apu-btn-table btn-warning w-20"
                                         onClick={() => openEditModal(mat)}
                                     >
                                         Editar
                                     </button>
                                     <button
                                         type="button"
-                                        className="btn btn-xs btn-outline btn-error whitespace-nowrap w-20"
+                                        className="btn apu-btn-table btn-error w-20"
                                         onClick={() => handleDelete(mat)}
                                     >
                                         Eliminar
@@ -346,12 +346,12 @@ export default function MaterialManager() {
                 <table className="table table-zebra table-sm w-full [&_th]:px-2.5 [&_td]:px-2.5">
                     <thead>
                         <tr>
-                            <th className="whitespace-nowrap">Código</th>
-                            <th>Descripción</th>
-                            <th className="whitespace-nowrap">Unidad</th>
-                            <th className="whitespace-nowrap">Costo Base</th>
-                            <th className="whitespace-nowrap">Tipo de Motor</th>
-                            <th className="whitespace-nowrap">Fechas</th>
+                            <th className="text-center whitespace-nowrap">Código</th>
+                            <th className="text-center whitespace-nowrap">Descripción</th>
+                            <th className="text-center whitespace-nowrap">Unidad</th>
+                            <th className="text-center whitespace-nowrap">Costo Base</th>
+                            <th className="text-center whitespace-nowrap">Tipo de Motor</th>
+                            <th className="text-center whitespace-nowrap">Fechas</th>
                             <th className="text-center whitespace-nowrap">Acciones</th>
                         </tr>
                     </thead>
@@ -386,14 +386,14 @@ export default function MaterialManager() {
                                         <div className="flex items-center justify-center gap-1.5">
                                             <button
                                                 type="button"
-                                                className="btn btn-xs btn-outline btn-info whitespace-nowrap w-20"
+                                                className="btn apu-btn-table btn-warning w-20"
                                                 onClick={() => openEditModal(mat)}
                                             >
                                                 Editar
                                             </button>
                                             <button
                                                 type="button"
-                                                className="btn btn-xs btn-outline btn-error whitespace-nowrap w-20"
+                                                className="btn apu-btn-table btn-error w-20"
                                                 onClick={() => handleDelete(mat)}
                                             >
                                                 Eliminar
@@ -419,7 +419,7 @@ export default function MaterialManager() {
                                 <button
                                     type="button"
                                     data-skip-codif-blur="true"
-                                    className="btn btn-xs btn-warning whitespace-nowrap w-32"
+                                    className="btn apu-btn-action btn-xs btn-warning w-32"
                                     onClick={() => setIsPickerOpen(true)}
                                 >
                                     Usar codificación
@@ -427,7 +427,7 @@ export default function MaterialManager() {
                                 <button
                                     type="button"
                                     data-skip-codif-blur="true"
-                                    className="btn btn-xs btn-outline btn-primary whitespace-nowrap w-32"
+                                    className="btn apu-btn-action btn-xs btn-primary w-32"
                                     onClick={() =>
                                         setCreateCodifState({
                                             isOpen: true,
@@ -524,13 +524,13 @@ export default function MaterialManager() {
                                 }
                             />
                             <div className="modal-action flex-wrap justify-center sm:justify-end gap-2 mt-2">
-                                <button type="submit" className="btn btn-primary w-36">
+                                <button type="submit" className="btn apu-btn-action btn-primary w-36">
                                     {isEditing ? 'Actualizar' : 'Guardar'}
                                 </button>
                                 <button
                                     type="button"
                                     data-skip-codif-blur="true"
-                                    className="btn w-36"
+                                    className="btn apu-btn-action btn-neutral w-36"
                                     onClick={closeModal}
                                 >
                                     Cerrar

@@ -181,7 +181,7 @@ export default function ProcessDetail() {
         return (
             <div className="max-w-4xl mx-auto mt-8 alert alert-error shadow-lg">
                 <span>{error || 'Proceso no encontrado'}</span>
-                <button className="btn btn-sm" onClick={() => navigate('/apus')}>Volver al inicio</button>
+                <button className="btn apu-btn-action btn-neutral btn-sm" onClick={() => navigate('/apus')}>Volver al inicio</button>
             </div>
         );
     }
@@ -195,7 +195,7 @@ export default function ProcessDetail() {
         <>
         <div className="max-w-7xl mx-auto p-3 sm:p-4 space-y-5 sm:space-y-6 print:hidden">
             {/* ENCABEZADO DE LA OBRA */}
-            <div className="flex flex-col lg:flex-row lg:justify-between lg:items-center gap-4 bg-base-100 p-4 sm:p-6 rounded-box shadow border border-base-200">
+            <div className="flex flex-col gap-4 bg-base-100 p-4 sm:p-6 rounded-box shadow border border-base-200">
                 <div className="min-w-0">
                     <div className="flex flex-wrap items-center gap-2 mb-2">
                         <div className="badge badge-primary font-bold">Obra / Proceso</div>
@@ -217,12 +217,12 @@ export default function ProcessDetail() {
                         <span><strong>Última actualización:</strong> {formatDateTime(process.updatedAt)}</span>
                     </p>
                 </div>
-                <div className="flex flex-wrap justify-center gap-2.5 sm:gap-3 lg:grid lg:grid-cols-2 lg:gap-2 w-full lg:w-auto shrink-0">
-                    <button type="button" className="btn btn-outline btn-sm whitespace-nowrap w-48" onClick={() => navigate('/apus')}>Volver</button>
+                <div className="flex flex-wrap justify-center lg:justify-end items-center gap-2 w-full">
+                    <button type="button" className="btn apu-btn-action btn-neutral btn-sm w-48" onClick={() => navigate('/apus')}>Volver</button>
                     {canEditProcess && (
                         <button
                             type="button"
-                            className="btn btn-warning btn-outline btn-sm whitespace-nowrap w-48"
+                            className="btn apu-btn-action btn-warning btn-sm w-48"
                             onClick={() => navigate(`/apus/editar?id=${encodeURIComponent(process.id)}`)}
                         >
                             Editar Obra
@@ -231,7 +231,7 @@ export default function ProcessDetail() {
                     <button
                         type="button"
                         disabled={preparingPrint}
-                        className="btn btn-secondary btn-outline btn-sm whitespace-nowrap w-48"
+                        className="btn apu-btn-action btn-secondary btn-sm w-48"
                         onClick={handlePrintProcess}
                     >
                         {preparingPrint ? 'Preparando PDF...' : '🖨️ Imprimir Obra / PDF'}
@@ -239,7 +239,7 @@ export default function ProcessDetail() {
                     {canEditProcess && (
                         <Link
                             to={`/apus/servicio/nuevo?processId=${encodeURIComponent(process.id)}`}
-                            className="btn btn-primary btn-sm whitespace-nowrap w-48"
+                            className="btn apu-btn-action btn-primary btn-sm w-48"
                         >
                             + Agregar Servicio
                         </Link>
@@ -247,7 +247,7 @@ export default function ProcessDetail() {
                     {canManageProcesses && isLocked && (
                         <button
                             type="button"
-                            className="btn btn-error btn-outline btn-sm whitespace-nowrap w-48"
+                            className="btn apu-btn-action btn-error btn-sm w-48"
                             onClick={handleDeleteProcess}
                         >
                             Eliminar Obra
@@ -300,7 +300,7 @@ export default function ProcessDetail() {
                     {canEditProcess && (
                         <Link
                             to={`/apus/servicio/nuevo?processId=${encodeURIComponent(process.id)}`}
-                            className="btn btn-primary btn-sm whitespace-nowrap w-48 print:hidden"
+                            className="btn apu-btn-action btn-primary btn-sm w-48 print:hidden"
                         >
                             + Nuevo Servicio
                         </Link>
@@ -349,7 +349,7 @@ export default function ProcessDetail() {
                                     <div className="flex flex-wrap items-center justify-center sm:justify-end gap-1.5">
                                         <Link
                                             to={`/apus/servicio/detalle?serviceId=${encodeURIComponent(srv.id)}`}
-                                            className="btn btn-xs btn-outline btn-info whitespace-nowrap w-20"
+                                            className="btn apu-btn-table btn-info w-20"
                                         >
                                             Detalle
                                         </Link>
@@ -357,13 +357,13 @@ export default function ProcessDetail() {
                                             <>
                                                 <Link
                                                     to={`/apus/servicio/editar?serviceId=${encodeURIComponent(srv.id)}`}
-                                                    className="btn btn-xs btn-outline btn-warning whitespace-nowrap w-20"
+                                                    className="btn apu-btn-table btn-warning w-20"
                                                 >
                                                     Editar
                                                 </Link>
                                                 <button
                                                     type="button"
-                                                    className="btn btn-xs btn-outline btn-error whitespace-nowrap w-20"
+                                                    className="btn apu-btn-table btn-error w-20"
                                                     onClick={() => handleDeleteService(srv.id, srv.code)}
                                                 >
                                                     Eliminar
@@ -381,12 +381,12 @@ export default function ProcessDetail() {
                 <div className="hidden lg:block print:block overflow-x-auto">
                     <table className="table table-zebra table-sm w-full [&_th]:px-2.5 [&_td]:px-2.5">
                         <thead>
-                        <tr className="bg-base-200">
-                            <th className="whitespace-nowrap">Código Servicio</th>
-                            <th>Descripción del Servicio</th>
-                            <th className="text-right whitespace-nowrap">Precio Calc.</th>
-                            <th className="text-right whitespace-nowrap">Precio Propuesto</th>
-                            <th className="whitespace-nowrap print:hidden">Fechas</th>
+                        <tr>
+                            <th className="text-center whitespace-nowrap">Código Servicio</th>
+                            <th className="text-center whitespace-nowrap">Descripción del Servicio</th>
+                            <th className="text-center whitespace-nowrap">Precio Calc.</th>
+                            <th className="text-center whitespace-nowrap">Precio Propuesto</th>
+                            <th className="text-center whitespace-nowrap print:hidden">Fechas</th>
                             <th className="text-center whitespace-nowrap print:hidden">Acciones</th>
                         </tr>
                         </thead>
@@ -415,10 +415,10 @@ export default function ProcessDetail() {
                                         <div><span className="font-semibold">Act.:</span> {formatDateTime(srv.updatedAt)}</div>
                                     </td>
                                     <td className="whitespace-nowrap print:hidden">
-                                        <div className="flex items-center justify-center gap-1">
+                                        <div className="flex items-center justify-center gap-1.5">
                                             <Link
                                                 to={`/apus/servicio/detalle?serviceId=${encodeURIComponent(srv.id)}`}
-                                                className="btn btn-xs btn-outline btn-info whitespace-nowrap w-[4.5rem] px-1.5"
+                                                className="btn apu-btn-table btn-info w-[4.5rem] px-1.5"
                                             >
                                                 Detalle
                                             </Link>
@@ -426,13 +426,13 @@ export default function ProcessDetail() {
                                                 <>
                                                     <Link
                                                         to={`/apus/servicio/editar?serviceId=${encodeURIComponent(srv.id)}`}
-                                                        className="btn btn-xs btn-outline btn-warning whitespace-nowrap w-[4.5rem] px-1.5"
+                                                        className="btn apu-btn-table btn-warning w-[4.5rem] px-1.5"
                                                     >
                                                         Editar
                                                     </Link>
                                                     <button
                                                         type="button"
-                                                        className="btn btn-xs btn-outline btn-error whitespace-nowrap w-[4.5rem] px-1.5"
+                                                        className="btn apu-btn-table btn-error w-[4.5rem] px-1.5"
                                                         onClick={() => handleDeleteService(srv.id, srv.code)}
                                                     >
                                                         Eliminar

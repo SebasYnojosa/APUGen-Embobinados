@@ -269,7 +269,7 @@ export default function UserManager() {
                 <div className="flex flex-wrap justify-center lg:justify-end items-center gap-2 w-full lg:w-auto shrink-0">
                     <button
                         type="button"
-                        className="btn btn-outline btn-secondary btn-sm whitespace-nowrap w-48"
+                        className="btn apu-btn-action btn-secondary btn-sm w-48"
                         onClick={handleDownloadBackup}
                         disabled={downloadingBackup}
                     >
@@ -284,7 +284,7 @@ export default function UserManager() {
                     </button>
                     <button
                         type="button"
-                        className="btn btn-outline btn-warning btn-sm whitespace-nowrap w-48"
+                        className="btn apu-btn-action btn-warning btn-sm w-48"
                         onClick={() => {
                             setError(null);
                             setSuccessMessage(null);
@@ -296,7 +296,7 @@ export default function UserManager() {
                     </button>
                     <button
                         type="button"
-                        className="btn btn-primary btn-sm whitespace-nowrap w-48"
+                        className="btn apu-btn-action btn-primary btn-sm w-48"
                         onClick={openCreateModal}
                     >
                         + Nuevo Usuario
@@ -371,21 +371,21 @@ export default function UserManager() {
                                     <div className="flex flex-wrap items-center justify-center sm:justify-end gap-1.5">
                                         <button
                                             type="button"
-                                            className="btn btn-xs btn-outline btn-info whitespace-nowrap w-28"
+                                            className="btn apu-btn-table btn-warning w-28"
                                             onClick={() => openEditModal(u)}
                                         >
                                             Editar
                                         </button>
                                         <button
                                             type="button"
-                                            className="btn btn-xs btn-outline btn-warning whitespace-nowrap w-28"
+                                            className="btn apu-btn-table btn-info w-28"
                                             onClick={() => openResetModal(u)}
                                         >
                                             Resetear clave
                                         </button>
                                         <button
                                             type="button"
-                                            className={`btn btn-xs btn-outline whitespace-nowrap w-28 ${
+                                            className={`btn apu-btn-table w-28 ${
                                                 u.active ? 'btn-error' : 'btn-success'
                                             }`}
                                             disabled={isSelf}
@@ -411,11 +411,11 @@ export default function UserManager() {
                 <table className="table table-zebra table-sm w-full [&_th]:px-2.5 [&_td]:px-2.5">
                     <thead>
                         <tr>
-                            <th>Usuario</th>
-                            <th>Nombre Completo</th>
-                            <th>Rol</th>
-                            <th>Estado</th>
-                            <th className="whitespace-nowrap">Creado</th>
+                            <th className="text-center whitespace-nowrap">Usuario</th>
+                            <th className="text-center whitespace-nowrap">Nombre Completo</th>
+                            <th className="text-center whitespace-nowrap">Rol</th>
+                            <th className="text-center whitespace-nowrap">Estado</th>
+                            <th className="text-center whitespace-nowrap">Creado</th>
                             <th className="text-center whitespace-nowrap">Acciones</th>
                         </tr>
                     </thead>
@@ -480,21 +480,21 @@ export default function UserManager() {
                                             <div className="flex items-center justify-center gap-1.5">
                                                 <button
                                                     type="button"
-                                                    className="btn btn-xs btn-outline btn-info whitespace-nowrap w-28"
+                                                    className="btn apu-btn-table btn-warning w-28"
                                                     onClick={() => openEditModal(u)}
                                                 >
                                                     Editar
                                                 </button>
                                                 <button
                                                     type="button"
-                                                    className="btn btn-xs btn-outline btn-warning whitespace-nowrap w-28"
+                                                    className="btn apu-btn-table btn-info w-28"
                                                     onClick={() => openResetModal(u)}
                                                 >
                                                     Resetear clave
                                                 </button>
                                                 <button
                                                     type="button"
-                                                    className={`btn btn-xs btn-outline whitespace-nowrap w-28 ${
+                                                    className={`btn apu-btn-table w-28 ${
                                                         u.active ? 'btn-error' : 'btn-success'
                                                     }`}
                                                     disabled={isSelf}
@@ -647,7 +647,7 @@ export default function UserManager() {
                             <div className="modal-action flex-wrap justify-center sm:justify-end gap-2 mt-2">
                                 <button
                                     type="button"
-                                    className="btn w-36"
+                                    className="btn apu-btn-action btn-neutral w-36"
                                     onClick={closeUserModal}
                                     disabled={submittingUser}
                                 >
@@ -655,7 +655,7 @@ export default function UserManager() {
                                 </button>
                                 <button
                                     type="submit"
-                                    className="btn btn-primary w-36"
+                                    className="btn apu-btn-action btn-primary w-36"
                                     disabled={submittingUser}
                                 >
                                     {submittingUser ? (
@@ -733,7 +733,7 @@ export default function UserManager() {
                             <div className="modal-action flex-wrap justify-center sm:justify-end gap-2 mt-2">
                                 <button
                                     type="button"
-                                    className="btn w-44"
+                                    className="btn apu-btn-action btn-neutral w-44"
                                     onClick={closeResetModal}
                                     disabled={submittingReset}
                                 >
@@ -741,7 +741,7 @@ export default function UserManager() {
                                 </button>
                                 <button
                                     type="submit"
-                                    className="btn btn-warning w-44"
+                                    className="btn apu-btn-action btn-info w-44"
                                     disabled={submittingReset}
                                 >
                                     {submittingReset ? (

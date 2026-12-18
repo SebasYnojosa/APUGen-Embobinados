@@ -108,7 +108,7 @@ export default function CompanyManager() {
                 <div className="min-w-0">
                     <h1 className="text-xl sm:text-2xl font-bold">Gestión de Empresas</h1>
                 </div>
-                <button className="btn btn-primary btn-sm self-center sm:self-auto whitespace-nowrap w-48" onClick={openCreateModal}>
+                <button className="btn apu-btn-action btn-primary btn-sm self-center sm:self-auto w-48" onClick={openCreateModal}>
                     + Nueva Empresa
                 </button>
             </div>
@@ -143,8 +143,8 @@ export default function CompanyManager() {
                                     <span><span className="font-semibold">Act.:</span> {formatDateTime(comp.updatedAt)}</span>
                                 </div>
                                 <div className="flex flex-wrap items-center justify-center sm:justify-end gap-1.5">
-                                    <button type="button" className="btn btn-xs btn-outline btn-info whitespace-nowrap w-20" onClick={() => openEditModal(comp)}>Editar</button>
-                                    <button type="button" className="btn btn-xs btn-outline btn-error whitespace-nowrap w-20" onClick={() => handleDelete(comp)}>Eliminar</button>
+                                    <button type="button" className="btn apu-btn-table btn-warning w-20" onClick={() => openEditModal(comp)}>Editar</button>
+                                    <button type="button" className="btn apu-btn-table btn-error w-20" onClick={() => handleDelete(comp)}>Eliminar</button>
                                 </div>
                             </div>
                         </article>
@@ -157,11 +157,11 @@ export default function CompanyManager() {
                 <table className="table table-zebra table-sm w-full [&_th]:px-2.5 [&_td]:px-2.5">
                     <thead>
                         <tr>
-                            <th className="whitespace-nowrap">Código</th>
-                            <th>Nombre de la Empresa</th>
-                            <th className="whitespace-nowrap">RIF</th>
-                            <th className="whitespace-nowrap">Creado</th>
-                            <th className="whitespace-nowrap">Actualizado</th>
+                            <th className="text-center whitespace-nowrap">Código</th>
+                            <th className="text-center whitespace-nowrap">Nombre de la Empresa</th>
+                            <th className="text-center whitespace-nowrap">RIF</th>
+                            <th className="text-center whitespace-nowrap">Creado</th>
+                            <th className="text-center whitespace-nowrap">Actualizado</th>
                             <th className="text-center whitespace-nowrap">Acciones</th>
                         </tr>
                     </thead>
@@ -175,8 +175,8 @@ export default function CompanyManager() {
                             <td className="text-xs text-base-content/70 whitespace-nowrap tabular-nums">{formatDateTime(comp.updatedAt)}</td>
                             <td className="whitespace-nowrap">
                                 <div className="flex items-center justify-center gap-1.5">
-                                    <button type="button" className="btn btn-xs btn-outline btn-info whitespace-nowrap w-20" onClick={() => openEditModal(comp)}>Editar</button>
-                                    <button type="button" className="btn btn-xs btn-outline btn-error whitespace-nowrap w-20" onClick={() => handleDelete(comp)}>Eliminar</button>
+                                    <button type="button" className="btn apu-btn-table btn-warning w-20" onClick={() => openEditModal(comp)}>Editar</button>
+                                    <button type="button" className="btn apu-btn-table btn-error w-20" onClick={() => handleDelete(comp)}>Eliminar</button>
                                 </div>
                             </td>
                         </tr>
@@ -205,8 +205,8 @@ export default function CompanyManager() {
                             <input type="text" name="rif" value={currentCompany.rif} onChange={handleInputChange} className="input input-bordered w-full uppercase" placeholder="Ej: J-30022544-5" maxLength={30} required />
                         </div>
                         <div className="modal-action flex-wrap justify-center sm:justify-end gap-2 mt-2">
-                            <button type="submit" className="btn btn-primary w-36">{isEditing ? 'Actualizar' : 'Guardar'}</button>
-                            <button type="button" className="btn w-36" onClick={closeModal}>Cerrar</button>
+                            <button type="submit" className="btn apu-btn-action btn-primary w-36">{isEditing ? 'Actualizar' : 'Guardar'}</button>
+                            <button type="button" className="btn apu-btn-action btn-neutral w-36" onClick={closeModal}>Cerrar</button>
                         </div>
                     </form>
                 </div>

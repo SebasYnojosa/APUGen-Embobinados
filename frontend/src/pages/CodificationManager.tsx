@@ -189,7 +189,7 @@ export default function CodificationManager() {
                         Administra los códigos de 3 caracteres para clasificar materiales, equipos y mano de obra.
                     </p>
                 </div>
-                <button className="btn btn-primary btn-sm self-center sm:self-auto whitespace-nowrap w-48" onClick={openCreateModal}>
+                <button className="btn apu-btn-action btn-primary btn-sm self-center sm:self-auto w-48" onClick={openCreateModal}>
                     + Nueva Codificación
                 </button>
             </div>
@@ -260,14 +260,14 @@ export default function CodificationManager() {
                                 <div className="flex flex-wrap items-center justify-center sm:justify-end gap-1.5">
                                     <button
                                         type="button"
-                                        className="btn btn-xs btn-outline btn-info whitespace-nowrap w-20"
+                                        className="btn apu-btn-table btn-warning w-20"
                                         onClick={() => openEditModal(item)}
                                     >
                                         Editar
                                     </button>
                                     <button
                                         type="button"
-                                        className="btn btn-xs btn-outline btn-error whitespace-nowrap w-20"
+                                        className="btn apu-btn-table btn-error w-20"
                                         onClick={() => handleDelete(item)}
                                     >
                                         Eliminar
@@ -284,10 +284,10 @@ export default function CodificationManager() {
                 <table className="table table-zebra table-sm w-full [&_th]:px-2.5 [&_td]:px-2.5">
                     <thead>
                         <tr>
-                            <th className="whitespace-nowrap">Código</th>
-                            <th>Descripción</th>
-                            <th className="whitespace-nowrap">Tipo de Catálogo</th>
-                            <th className="whitespace-nowrap">Fechas</th>
+                            <th className="text-center whitespace-nowrap">Código</th>
+                            <th className="text-center whitespace-nowrap">Descripción</th>
+                            <th className="text-center whitespace-nowrap">Tipo de Catálogo</th>
+                            <th className="text-center whitespace-nowrap">Fechas</th>
                             <th className="text-center whitespace-nowrap">Acciones</th>
                         </tr>
                     </thead>
@@ -326,14 +326,14 @@ export default function CodificationManager() {
                                         <div className="flex items-center justify-center gap-1.5">
                                             <button
                                                 type="button"
-                                                className="btn btn-xs btn-outline btn-info whitespace-nowrap w-20"
+                                                className="btn apu-btn-table btn-warning w-20"
                                                 onClick={() => openEditModal(item)}
                                             >
                                                 Editar
                                             </button>
                                             <button
                                                 type="button"
-                                                className="btn btn-xs btn-outline btn-error whitespace-nowrap w-20"
+                                                className="btn apu-btn-table btn-error w-20"
                                                 onClick={() => handleDelete(item)}
                                             >
                                                 Eliminar
@@ -383,7 +383,7 @@ export default function CodificationManager() {
                                             code: e.target.value.toUpperCase().replace(/\s/g, ''),
                                         }))
                                     }
-                                    className="input input-bordered font-mono uppercase tracking-widest w-full"
+                                    className="input input-bordered uppercase w-full"
                                     placeholder="Ej: DES, BAR"
                                     required
                                     disabled={submitting}
@@ -436,7 +436,7 @@ export default function CodificationManager() {
                             <div className="modal-action flex-wrap justify-center sm:justify-end gap-2 mt-2">
                                 <button
                                     type="submit"
-                                    className="btn btn-primary w-36"
+                                    className="btn apu-btn-action btn-primary w-36"
                                     disabled={submitting}
                                 >
                                     {submitting
@@ -447,7 +447,7 @@ export default function CodificationManager() {
                                 </button>
                                 <button
                                     type="button"
-                                    className="btn w-36"
+                                    className="btn apu-btn-action btn-neutral w-36"
                                     onClick={closeModal}
                                     disabled={submitting}
                                 >

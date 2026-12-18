@@ -11,8 +11,6 @@ import {
     normalizeProcessStatus,
 } from '../utils/processStatusUtils';
 import ProcessStatusMenu from '../components/ProcessStatusMenu';
-import QuickBrandButton from '../components/QuickBrandButton';
-import QuickPowerButton from '../components/QuickPowerButton';
 import { useDialog } from '../context/DialogContext';
 import type { Brand, Company, MotorType, Power, ProcessStatus } from '../types';
 
@@ -53,8 +51,6 @@ export default function ProcessForm() {
     const [showPowerDropdown, setShowPowerDropdown] = useState(false);
     const [powerHighlightedIndex, setPowerHighlightedIndex] = useState(-1);
     const powerDropdownRef = useRef<HTMLDivElement>(null);
-
-    const [activeQuickCreate, setActiveQuickCreate] = useState<'power' | 'brand' | null>(null);
 
     const [header, setHeader] = useState({
         code: '',
@@ -377,14 +373,6 @@ export default function ProcessForm() {
         }
     };
 
-    const handleBrandCreated = (created: Brand) => {
-        setCatalogBrands((prev) =>
-            [...prev, created].sort((a, b) =>
-                a.name.localeCompare(b.name, 'es', { sensitivity: 'base' })
-            )
-        );
-    };
-
     const selectPower = (power: Power) => {
         setHeader(prev => ({ ...prev, power: power.name }));
         setShowPowerDropdown(false);
@@ -433,14 +421,6 @@ export default function ProcessForm() {
             setShowPowerDropdown(false);
             setPowerHighlightedIndex(-1);
         }
-    };
-
-    const handlePowerCreated = (created: Power) => {
-        setCatalogPowers((prev) =>
-            [...prev, created].sort((a, b) =>
-                a.name.localeCompare(b.name, 'es', { sensitivity: 'base' })
-            )
-        );
     };
 
     const getHeaderHighlight = (field: keyof typeof header) => {
@@ -561,48 +541,13 @@ export default function ProcessForm() {
 
     return (
         <div className="p-4 sm:p-6 bg-base-100 rounded-box shadow max-w-4xl mx-auto border border-base-200">
-            <div className="flex flex-col lg:flex-row lg:items-start lg:justify-between gap-4 mb-3 lg:mb-6">
-                <div className="min-w-0">
-                    <h1 className="text-xl sm:text-2xl font-bold mb-1">
-                        {isEditing ? 'Editar Proceso (Obra)' : 'Crear Nuevo Proceso (Obra)'}
-                    </h1>
-                    <p className="text-sm text-base-content/70">
-                        Define la información general de la obra y especificaciones del equipo. Los servicios (APUs) se agregan dentro de la obra.
-                    </p>
-                </div>
-
-                {/* BOTONES ESQUINA: VOLVER Y CREACIÓN RÁPIDA DE POTENCIA Y MARCA */}
-                <div className="flex flex-wrap justify-center items-start gap-3 sm:gap-4 lg:flex-col lg:items-end lg:justify-start lg:gap-2 w-full lg:w-auto">
-                    <button
-                        type="button"
-                        onClick={handleGoBack}
-                        className="btn btn-outline btn-sm whitespace-nowrap w-48"
-                    >
-                        Volver
-                    </button>
-                    <QuickPowerButton
-                        buttonClassName="w-48"
-                        existingPowers={catalogPowers}
-                        onPowerCreated={handlePowerCreated}
-                        isOpen={activeQuickCreate === 'power'}
-                        onOpenChange={(open) =>
-                            setActiveQuickCreate((prev) =>
-                                open ? 'power' : prev === 'power' ? null : prev
-                            )
-                        }
-                    />
-                    <QuickBrandButton
-                        buttonClassName="w-48"
-                        existingBrands={catalogBrands}
-                        onBrandCreated={handleBrandCreated}
-                        isOpen={activeQuickCreate === 'brand'}
-                        onOpenChange={(open) =>
-                            setActiveQuickCreate((prev) =>
-                                open ? 'brand' : prev === 'brand' ? null : prev
-                            )
-                        }
-                    />
-                </div>
+            <div className="mb-6">
+                <h1 className="text-xl sm:text-2xl font-bold mb-1">
+                    {isEditing ? 'Editar Proceso (Obra)' : 'Crear Nuevo Proceso (Obra)'}
+                </h1>
+                <p className="text-sm text-base-content/70">
+                    Define la información general de la obra y especificaciones del equipo. Los servicios (APUs) se agregan dentro de la obra.
+                </p>
             </div>
 
             <form onSubmit={handleSubmit}>
@@ -962,12 +907,12 @@ export default function ProcessForm() {
                     <button
                         type="button"
                         onClick={handleGoBack}
-                        className="btn btn-ghost w-48"
+                        className="btn apu-btn-action btn-neutral w-48"
                         disabled={isSaving}
                     >
                         Cancelar
                     </button>
-                    <button type="submit" className="btn btn-primary w-48" disabled={isSaving}>
+                    <button type="submit" className="btn apu-btn-action btn-primary w-48" disabled={isSaving}>
                         {isSaving ? <span className="loading loading-spinner"></span> : (isEditing ? 'Guardar Cambios' : 'Crear Proceso')}
                     </button>
                 </div>

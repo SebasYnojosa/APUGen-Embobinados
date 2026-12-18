@@ -222,7 +222,7 @@ export function DialogProvider({ children }: { children: ReactNode }) {
                             {activeDialog.kind === 'confirm' && (
                                 <button
                                     type="button"
-                                    className="btn btn-ghost btn-sm sm:btn-md"
+                                    className="btn apu-btn-action btn-neutral btn-sm sm:btn-md"
                                     autoFocus={activeDialog.variant === 'error' || activeDialog.variant === 'warning'}
                                     onClick={() => closeCurrent(false)}
                                 >
@@ -231,7 +231,7 @@ export function DialogProvider({ children }: { children: ReactNode }) {
                             )}
                             <button
                                 type="button"
-                                className={`btn btn-sm sm:btn-md ${style.confirmBtn}`}
+                                className={`btn apu-btn-action btn-sm sm:btn-md ${style.confirmBtn}`}
                                 autoFocus={
                                     activeDialog.kind === 'alert' ||
                                     (activeDialog.variant !== 'error' && activeDialog.variant !== 'warning')

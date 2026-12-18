@@ -1166,7 +1166,7 @@ export default function ApuForm() {
                     )}
                 </div>
                 <div className="flex justify-center lg:justify-end w-full lg:w-auto shrink-0">
-                    <button type="button" onClick={goBack} className="btn btn-outline btn-sm whitespace-nowrap w-48">
+                    <button type="button" onClick={goBack} className="btn apu-btn-action btn-neutral btn-sm w-48">
                         Volver a la Obra
                     </button>
                 </div>
@@ -1276,7 +1276,7 @@ export default function ApuForm() {
                             disabled={selectedIdInput?.type !== 'mat'}
                             onMouseDown={(e) => e.preventDefault()}
                             onClick={() => openCodificationPicker('mat')}
-                            className={`btn btn-sm whitespace-nowrap w-48 ${selectedIdInput?.type === 'mat' ? 'btn-warning' : 'btn-disabled'}`}
+                            className={`btn apu-btn-action btn-sm w-48 ${selectedIdInput?.type === 'mat' ? 'btn-warning' : 'btn-disabled'}`}
                             title={
                                 selectedIdInput?.type === 'mat'
                                     ? 'Seleccionar codificación existente para el campo Código seleccionado'
@@ -1403,7 +1403,7 @@ export default function ApuForm() {
                                         <input id={`input-material-qty-${index}`} type="number" className={`input input-sm input-bordered w-full ${isIncompatible ? incompatibleInputClass : getListHighlight(originalMaterials, index, 'quantity', mat.quantity)}`} value={mat.quantity} onChange={(e) => updateMaterial(index, 'quantity', e.target.value)} onKeyDown={(e) => handleEnterFocus(e, index + 1 < materials.length ? `input-material-id-${index + 1}` : 'btn-add-material')} />
                                     </div>
                                     <div className="col-span-1 sm:col-span-1 lg:col-span-1 self-end lg:self-auto">
-                                        <button type="button" className="btn btn-sm btn-outline btn-error w-full lg:btn-square" onClick={() => removeMaterial(index)} aria-label="Quitar material">
+                                        <button type="button" className="btn apu-btn-action btn-sm btn-error w-full lg:btn-square" onClick={() => removeMaterial(index)} aria-label="Quitar material">
                                             <span className="lg:hidden text-xs">Quitar</span>
                                             <span className="hidden lg:inline text-lg leading-none">-</span>
                                         </button>
@@ -1417,7 +1417,7 @@ export default function ApuForm() {
                             </div>
                         );
                     })}
-                    <button id="btn-add-material" type="button" onClick={addMaterial} className="btn btn-sm btn-block btn-outline border-dashed text-base-content/60 hover:text-primary mt-2">+ Agregar Material</button>
+                    <button id="btn-add-material" type="button" onClick={addMaterial} className="btn apu-btn-action btn-sm btn-block btn-primary mt-2">+ Agregar Material</button>
                 </div>
 
                 {/* EQUIPOS */}
@@ -1430,7 +1430,7 @@ export default function ApuForm() {
                             disabled={selectedIdInput?.type !== 'equ'}
                             onMouseDown={(e) => e.preventDefault()}
                             onClick={() => openCodificationPicker('equ')}
-                            className={`btn btn-sm whitespace-nowrap w-48 ${selectedIdInput?.type === 'equ' ? 'btn-warning' : 'btn-disabled'}`}
+                            className={`btn apu-btn-action btn-sm w-48 ${selectedIdInput?.type === 'equ' ? 'btn-warning' : 'btn-disabled'}`}
                             title={
                                 selectedIdInput?.type === 'equ'
                                     ? 'Seleccionar codificación existente para el campo Código seleccionado'
@@ -1557,7 +1557,7 @@ export default function ApuForm() {
                                         <input id={`input-equipment-qty-${index}`} type="number" className={`input input-sm input-bordered w-full ${isIncompatible ? incompatibleInputClass : getListHighlight(originalEquipments, index, 'quantity', eq.quantity)}`} value={eq.quantity} onChange={(e) => updateEquipment(index, 'quantity', e.target.value)} onKeyDown={(e) => handleEnterFocus(e, index + 1 < equipments.length ? `input-equipment-id-${index + 1}` : 'btn-add-equipment')} />
                                     </div>
                                     <div className="col-span-1 sm:col-span-1 lg:col-span-1 self-end lg:self-auto">
-                                        <button type="button" className="btn btn-sm btn-outline btn-error w-full lg:btn-square" onClick={() => removeEquipment(index)} aria-label="Quitar equipo">
+                                        <button type="button" className="btn apu-btn-action btn-sm btn-error w-full lg:btn-square" onClick={() => removeEquipment(index)} aria-label="Quitar equipo">
                                             <span className="lg:hidden text-xs">Quitar</span>
                                             <span className="hidden lg:inline text-lg leading-none">-</span>
                                         </button>
@@ -1571,7 +1571,7 @@ export default function ApuForm() {
                             </div>
                         );
                     })}
-                    <button id="btn-add-equipment" type="button" onClick={addEquipment} className="btn btn-sm btn-block btn-outline border-dashed text-base-content/60 hover:text-primary mt-2">+ Agregar Equipo</button>
+                    <button id="btn-add-equipment" type="button" onClick={addEquipment} className="btn apu-btn-action btn-sm btn-block btn-primary mt-2">+ Agregar Equipo</button>
                 </div>
 
                 {/* MANO DE OBRA */}
@@ -1584,7 +1584,7 @@ export default function ApuForm() {
                             disabled={selectedIdInput?.type !== 'mdo'}
                             onMouseDown={(e) => e.preventDefault()}
                             onClick={() => openCodificationPicker('mdo')}
-                            className={`btn btn-sm whitespace-nowrap w-48 ${selectedIdInput?.type === 'mdo' ? 'btn-warning' : 'btn-disabled'}`}
+                            className={`btn apu-btn-action btn-sm w-48 ${selectedIdInput?.type === 'mdo' ? 'btn-warning' : 'btn-disabled'}`}
                             title={
                                 selectedIdInput?.type === 'mdo'
                                     ? 'Seleccionar codificación existente para el campo Código seleccionado'
@@ -1707,7 +1707,7 @@ export default function ApuForm() {
                                         <input id={`input-labor-qty-${index}`} type="number" className={`input input-sm input-bordered w-full ${isIncompatible ? incompatibleInputClass : getListHighlight(originalLabors, index, 'dotation', lab.dotation)}`} value={lab.dotation} onChange={(e) => updateLabor(index, 'dotation', e.target.value)} onKeyDown={(e) => handleEnterFocus(e, index + 1 < labors.length ? `input-labor-id-${index + 1}` : 'btn-add-labor')} />
                                     </div>
                                     <div className="col-span-2 sm:col-span-2 lg:col-span-1 self-end lg:self-auto">
-                                        <button type="button" className="btn btn-sm btn-outline btn-error w-full lg:btn-square" onClick={() => removeLabor(index)} aria-label="Quitar mano de obra">
+                                        <button type="button" className="btn apu-btn-action btn-sm btn-error w-full lg:btn-square" onClick={() => removeLabor(index)} aria-label="Quitar mano de obra">
                                             <span className="lg:hidden text-xs">Quitar</span>
                                             <span className="hidden lg:inline text-lg leading-none">-</span>
                                         </button>
@@ -1721,13 +1721,13 @@ export default function ApuForm() {
                             </div>
                         );
                     })}
-                    <button id="btn-add-labor" type="button" onClick={addLabor} className="btn btn-sm btn-block btn-outline border-dashed text-base-content/60 hover:text-primary mt-2">+ Agregar Mano de Obra</button>
+                    <button id="btn-add-labor" type="button" onClick={addLabor} className="btn apu-btn-action btn-sm btn-block btn-primary mt-2">+ Agregar Mano de Obra</button>
                 </div>
             </div>
 
             <div className="flex flex-col-reverse sm:flex-row justify-center lg:justify-end items-center gap-3 mt-8 border-t border-base-300 pt-6">
-                <button type="button" onClick={goBack} className="btn btn-ghost w-48" disabled={isSaving}>Cancelar</button>
-                <button type="button" className="btn btn-primary w-48" onClick={handleSubmit} disabled={isSaving}>
+                <button type="button" onClick={goBack} className="btn apu-btn-action btn-neutral w-48" disabled={isSaving}>Cancelar</button>
+                <button type="button" className="btn apu-btn-action btn-primary w-48" onClick={handleSubmit} disabled={isSaving}>
                     {isSaving ? <span className="loading loading-spinner"></span> : (isEditing ? 'Guardar Cambios' : 'Generar Servicio')}
                 </button>
             </div>

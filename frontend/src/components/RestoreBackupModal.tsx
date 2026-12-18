@@ -147,7 +147,7 @@ export default function RestoreBackupModal({
                     </p>
                     <button
                         type="button"
-                        className="btn btn-xs btn-outline whitespace-nowrap"
+                        className="btn apu-btn-action btn-xs btn-secondary"
                         onClick={handleDownloadCurrentBackup}
                         disabled={downloadingPreBackup || submitting}
                     >
@@ -232,7 +232,7 @@ export default function RestoreBackupModal({
                     <div className="modal-action flex-wrap justify-center sm:justify-end gap-2 mt-2">
                         <button
                             type="button"
-                            className="btn whitespace-nowrap w-44"
+                            className="btn apu-btn-action btn-neutral w-44"
                             onClick={handleClose}
                             disabled={submitting}
                         >
@@ -240,7 +240,7 @@ export default function RestoreBackupModal({
                         </button>
                         <button
                             type="submit"
-                            className="btn btn-error whitespace-nowrap w-44"
+                            className="btn apu-btn-action btn-error w-44"
                             disabled={submitting || !selectedFile || !password.trim()}
                         >
                             {submitting ? (
